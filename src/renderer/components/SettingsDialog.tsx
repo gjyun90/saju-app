@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { AgeMode } from "../lib/viewModel";
+import { AiSettings } from "./AiSettings";
 import { Modal } from "./Modal";
 
 interface Props {
@@ -32,6 +33,8 @@ export function SettingsDialog({ reading, onReadingChange, ageMode, onAgeModeCha
         </div>
       </div>
 
+      <AiSettings />
+
       <div className="set-group">
         <h3>조회 이력 백업 <span className="muted">· {historyCount}명</span></h3>
         <div className="set-row">
@@ -52,7 +55,7 @@ export function SettingsDialog({ reading, onReadingChange, ageMode, onAgeModeCha
           <dt>출생지</dt><dd>서울 (동경 126.98°) 고정</dd>
           <dt>시각 보정</dt><dd>진태양시 (경도·균시차)</dd>
           <dt>지지 辰 십신</dt><dd>엑셀 조견표 기준</dd>
-          <dt>데이터 저장</dt><dd>이 기기 안에만 저장 (서버 전송 없음)</dd>
+          <dt>데이터 저장</dt><dd>이 기기 안에만 저장. 사주 리포트를 만들 때만 사주 데이터를 AI(Claude)로 보냄</dd>
           <dt>버전</dt><dd>{__APP_VERSION__}</dd>
         </dl>
       </div>

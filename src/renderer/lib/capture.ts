@@ -1,6 +1,7 @@
 // 웹(iPad)용 화면 캡처: DOM을 PNG로 변환
 // 한글 글꼴은 496조각으로 나뉘어 있어, 화면에 실제로 쓰인 글자의 조각만 골라 이미지에 포함한다.
-import { toBlob } from "html-to-image";
+import { toBlob, toCanvas } from "html-to-image";
+import type { JpegPage } from "./pdf";
 
 type Range = [number, number];
 
@@ -95,4 +96,20 @@ export async function captureElement(root: HTMLElement): Promise<Blob> {
   } finally {
     restore();
   }
+}
+
+/** 리포트 페이지(A4 요소)들을 JPEG로. 글꼴은 전체 리포트에서 한 번만 모아 모든 페이지에 사용 */
+export async function capturePagesJpeg(root: HTMLElement, pages: HTMLElement[], onProgress?: (done: number) => void): Promise<JpegPage[]> {
+  const fontEmbedCSS = await buildFontCss(root);
+  const opts = { pixelRatio: 2, backgroundColor: "#FFFDF8", fontEmbedCSS, style: { transform: "none", margin: "0" } };
+  if (isSafari() && pages[0]) await toCanvas(pages[0], opts); // Safari 첫 렌더링 글꼴 누락 방지
+  const out: JpegPage[] = [];
+  for (const [i, el] of pages.entries()) {
+    const canvas = await toCanvas(el, opts);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.86));
+    if (!blob) throw new Error("페이지 이미지를 만들지 못했습니다");
+    out.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height });
+    onProgress?.(i + 1);
+  }
+  return out;
 }

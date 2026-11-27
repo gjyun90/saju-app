@@ -149,3 +149,30 @@ export function describeRelation(r: Relation): string {
   const v = r.variant === "NO_CENTER" ? " (왕지 없음)" : "";
   return `${name}: ${parts.join(" - ")}${res}${v}`;
 }
+
+// ---- 두 글자 사이 관계 (두 사람 비교용) ----
+export type StemPairType = "STEM_HAP" | "STEM_CHUNG";
+export type BranchPairType = "YUKHAP" | "CHUNG" | "HYUNG" | "BANHAP" | "PA" | "HAE" | "WONJIN";
+
+/** 천간 두 글자의 합·충 (없으면 null) */
+export function stemPairRelation(a: number, b: number): StemPairType | null {
+  const k = pairKey(a, b);
+  if (DEF.stemHap.has(k)) return "STEM_HAP";
+  if (DEF.stemChung.has(k)) return "STEM_CHUNG";
+  return null;
+}
+
+/** 지지 두 글자의 관계 목록. 순서: 육합·충·형·반합·파·해·원진 */
+export function branchPairRelations(a: number, b: number): BranchPairType[] {
+  const k = pairKey(a, b);
+  const out: BranchPairType[] = [];
+  if (DEF.yukhap.has(k)) out.push("YUKHAP");
+  if (Math.abs(a - b) === 6) out.push("CHUNG");
+  const samhyung = a !== b && DEF.samhyung.some((g) => g.members.includes(a) && g.members.includes(b));
+  if (samhyung || DEF.sanghyung.has(k) || (a === b && DEF.jahyung.has(a))) out.push("HYUNG");
+  if (a !== b && DEF.samhap.some((g) => g.members.includes(a) && g.members.includes(b))) out.push("BANHAP");
+  if (DEF.pa.has(k)) out.push("PA");
+  if (DEF.hae.has(k)) out.push("HAE");
+  if (DEF.wonjin.has(k)) out.push("WONJIN");
+  return out;
+}

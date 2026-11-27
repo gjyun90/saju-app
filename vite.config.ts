@@ -14,7 +14,7 @@ const csp = (): Plugin => ({
   transformIndexHtml: (html) =>
     html.replace(
       "<meta charset=\"utf-8\">",
-      "<meta charset=\"utf-8\">\n  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; worker-src 'self'\">",
+      "<meta charset=\"utf-8\">\n  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self' data: blob: https://api.anthropic.com\">",
     ),
 });
 

@@ -4,15 +4,18 @@ import { IconInfo } from "./components/Icons";
 import { ImagePreview } from "./components/ImagePreview";
 import { LuckStrip } from "./components/LuckStrip";
 import { NatalCard } from "./components/NatalCard";
-import { NavRail } from "./components/NavRail";
+import { MultiPage } from "./components/MultiPage";
+import { NavRail, type Page } from "./components/NavRail";
+import { ReportDialog } from "./components/ReportDialog";
+import type { ReportDoc } from "./components/ReportPages";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { TenGodMap } from "./components/TenGodMap";
 import { captureElement } from "./lib/capture";
-import { HistoryStore, makeBackup, parseBackup, type HistoryEntry } from "./lib/history";
+import { HistoryStore, makeBackup, parseBackup, type HistoryEntry, type HistoryInput } from "./lib/history";
 import { isDesktop, saveScreenshotDesktop } from "./lib/platform";
 import { shareOrDownload } from "./lib/share";
 import {
-  EMPTY_FORM, analyze, daeunItems, formFromHistory, initialSelection, natalView, selectionForDaeun, seunItems,
+  EMPTY_FORM, analyze, daeunItems, sajuYearAt, formFromHistory, initialSelection, natalView, selectionForDaeun, seunItems,
   tenGodGroups, validateForm, wolunItems, type AgeMode, type Analysis, type FormState,
 } from "./lib/viewModel";
 import { STEMS, ganzhiHanja } from "../engine";
@@ -35,7 +38,9 @@ const dateStamp = () => {
 };
 
 export function App() {
+  const [page, setPage] = useState<Page>("single");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [current, setCurrent] = useState<HistoryInput | null>(null); // 사주분석 화면의 현재 사람
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [sel, setSel] = useState<{ daeun: number; year: number; month: number } | null>(null);
@@ -45,6 +50,8 @@ export function App() {
   const ageModeRef = useRef(ageMode);
   ageModeRef.current = ageMode;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [lastReport, setLastReport] = useState<ReportDoc | null>(null); // 앱 실행 중 마지막 리포트 (다시 열기용)
   const [preview, setPreview] = useState<{ blob: Blob; filename: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
@@ -70,6 +77,7 @@ export function App() {
       return false;
     }
     setAnalysis(a);
+    setCurrent(v.history);
     setSel(initialSelection(a, Date.now(), ageModeRef.current));
     if (save) {
       store.save(v.history).then(refreshHistory)
@@ -104,9 +112,15 @@ export function App() {
     store.remove(h.id).then(refreshHistory).catch(() => showToast("이력을 삭제하지 못했습니다", "error"));
   };
 
+  // 궁합·가족 화면에서 고른 사람: 최근 조회로 올림
+  const onSaveMultiHistory = useCallback((h: HistoryInput) => {
+    store.save(h).then(refreshHistory).catch(() => showToast("조회 이력을 저장하지 못했습니다", "error"));
+  }, [refreshHistory, showToast]);
+
   // ---- 이미지 저장 ----
   const onSaveImage = async () => {
-    const filename = `사주_${analysis?.name ?? "화면"}_${dateStamp()}`;
+    const prefix = page === "pair" ? "궁합" : page === "family" ? "가족" : `사주_${analysis?.name ?? "화면"}`;
+    const filename = `${prefix}_${dateStamp()}`;
     if (isDesktop()) {
       const r = await saveScreenshotDesktop(filename);
       if (r.status === "saved") showToast("현재 화면을 이미지로 저장했습니다");
@@ -154,6 +168,13 @@ export function App() {
     }
   };
 
+  // ---- 사주 리포트 ----
+  const onReport = () => {
+    if (page !== "single") { showToast("궁합·가족 리포트는 다음 단계에서 지원합니다. 지금은 사주분석 화면에서 만들 수 있습니다"); return; }
+    if (!analysis || !current) { showToast("먼저 생년월일시를 입력하고 지도 생성을 누르세요", "error"); return; }
+    setReportOpen(true);
+  };
+
   const onReadingChange = (v: boolean) => { setReading(v); saveReading(v); };
   const onAgeModeChange = (v: AgeMode) => {
     setAgeMode(v);
@@ -185,10 +206,18 @@ export function App() {
   return (
     <div className="app" ref={appRef}>
       <NavRail
+        page={page}
+        onPage={setPage}
         onSaveImage={onSaveImage}
-        onPdf={() => showToast("AI 분석 리포트(PDF) 기능은 준비 중입니다")}
+        onPdf={onReport}
         onSettings={() => setSettingsOpen(true)}
       />
+      {page !== "single" ? (
+        <MultiPage
+          key={page} kind={page} history={history} fallbackFirst={current}
+          reading={reading} ageMode={ageMode} onSaveHistory={onSaveMultiHistory}
+        />
+      ) : (
       <main className="main">
         <BirthForm
           form={form}
@@ -222,6 +251,7 @@ export function App() {
           </div>
         </div>
       </main>
+      )}
 
       {toast && (
         <div role="status" data-no-capture className={`toast${toast.kind === "error" ? " error" : ""}`}><IconInfo />{toast.text}</div>
@@ -232,6 +262,16 @@ export function App() {
           ageMode={ageMode} onAgeModeChange={onAgeModeChange}
           historyCount={history.length} onExport={onExport} onImport={onImport}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {reportOpen && analysis && current && (
+        <ReportDialog
+          entry={current} analysis={analysis} ageMode={ageMode}
+          defaultYear={sel?.year ?? sajuYearAt(Date.now())}
+          lastDoc={lastReport} onDoc={setLastReport}
+          onOpenSettings={() => { setReportOpen(false); setSettingsOpen(true); }}
+          showToast={showToast}
+          onClose={() => setReportOpen(false)}
         />
       )}
       {preview && (

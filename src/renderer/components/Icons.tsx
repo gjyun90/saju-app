@@ -31,3 +31,12 @@ export const IconNext = () => (
 export const IconInfo = () => (
   <svg width="18" height="18" viewBox="0 0 20 20" {...base} stroke="#E2C58A" strokeWidth={2}><circle cx="10" cy="10" r="8" /><path d="M10 6v5M10 14h0" /></svg>
 );
+export const IconPillars = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" {...base}><rect x="3" y="4" width="4" height="16" rx="1" /><rect x="10" y="4" width="4" height="16" rx="1" /><rect x="17" y="4" width="4" height="16" rx="1" /></svg>
+);
+export const IconPair = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" {...base}><circle cx="9" cy="12" r="6" /><circle cx="15" cy="12" r="6" /></svg>
+);
+export const IconFamily = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" {...base}><circle cx="7.5" cy="7.5" r="3.5" /><circle cx="16.5" cy="7.5" r="3.5" /><circle cx="7.5" cy="16.5" r="3.5" /><circle cx="16.5" cy="16.5" r="3.5" /></svg>
+);

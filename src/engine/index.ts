@@ -6,5 +6,6 @@ export * from "./time";
 export * from "./types";
 export { computeChart, computeChartFromNormalized, buildPillar, dayGanzhi, hourBranchOf, pillarAt } from "./chart";
 export { computeLuck, daeunAt, seunFor, wolunFor, layeredAt } from "./luck";
-export { findRelations, relationsInvolving, describeRelation, chartPillars } from "./relations";
+export { findRelations, relationsInvolving, describeRelation, chartPillars, stemPairRelation, branchPairRelations, type StemPairType, type BranchPairType } from "./relations";
+export { compatChips, type CompatChip, type CompatTone } from "./compat";
 export { lunarToSolar, ipchun } from "./calendar";
