@@ -7,7 +7,7 @@ import { NatalCard } from "./components/NatalCard";
 import { MultiPage } from "./components/MultiPage";
 import { NavRail, type Page } from "./components/NavRail";
 import { ReportDialog } from "./components/ReportDialog";
-import type { ReportDoc } from "./components/ReportPages";
+import type { ReportKind, Subject } from "./lib/report";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { TenGodMap } from "./components/TenGodMap";
 import { captureElement } from "./lib/capture";
@@ -50,8 +50,10 @@ export function App() {
   const ageModeRef = useRef(ageMode);
   ageModeRef.current = ageMode;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [lastReport, setLastReport] = useState<ReportDoc | null>(null); // 앱 실행 중 마지막 리포트 (다시 열기용)
+  const [report, setReport] = useState<{ kind: ReportKind; subjects: Subject[]; year: number } | null>(null);
+  const multiCtx = useRef<Record<"pair" | "family", { subjects: Subject[]; year: number }>>({ pair: { subjects: [], year: 0 }, family: { subjects: [], year: 0 } });
+  const onPairCtx = useCallback((c: { subjects: Subject[]; year: number }) => { multiCtx.current.pair = c; }, []);
+  const onFamilyCtx = useCallback((c: { subjects: Subject[]; year: number }) => { multiCtx.current.family = c; }, []);
   const [preview, setPreview] = useState<{ blob: Blob; filename: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
@@ -170,9 +172,20 @@ export function App() {
 
   // ---- 사주 리포트 ----
   const onReport = () => {
-    if (page !== "single") { showToast("궁합·가족 리포트는 다음 단계에서 지원합니다. 지금은 사주분석 화면에서 만들 수 있습니다"); return; }
-    if (!analysis || !current) { showToast("먼저 생년월일시를 입력하고 지도 생성을 누르세요", "error"); return; }
-    setReportOpen(true);
+    if (page === "single") {
+      if (!analysis || !current) { showToast("먼저 생년월일시를 입력하고 지도 생성을 누르세요", "error"); return; }
+      setReport({ kind: "person", subjects: [{ entry: current, analysis, label: "A" }], year: sel?.year ?? sajuYearAt(Date.now()) });
+      return;
+    }
+    const ctx = multiCtx.current[page];
+    if (page === "pair") {
+      const a = ctx.subjects.find((x) => x.label === "A"), b = ctx.subjects.find((x) => x.label === "B");
+      if (!a || !b) { showToast("궁합 리포트는 두 사람을 모두 선택해야 합니다", "error"); return; }
+      setReport({ kind: "pair", subjects: [a, b], year: ctx.year });
+    } else {
+      if (ctx.subjects.length < 2) { showToast("가족 리포트는 두 사람 이상 선택해야 합니다", "error"); return; }
+      setReport({ kind: "family", subjects: ctx.subjects, year: ctx.year });
+    }
   };
 
   const onReadingChange = (v: boolean) => { setReading(v); saveReading(v); };
@@ -216,6 +229,7 @@ export function App() {
         <MultiPage
           key={page} kind={page} history={history} fallbackFirst={current}
           reading={reading} ageMode={ageMode} onSaveHistory={onSaveMultiHistory}
+          onReportContext={page === "pair" ? onPairCtx : onFamilyCtx}
         />
       ) : (
       <main className="main">
@@ -264,14 +278,12 @@ export function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
-      {reportOpen && analysis && current && (
+      {report && (
         <ReportDialog
-          entry={current} analysis={analysis} ageMode={ageMode}
-          defaultYear={sel?.year ?? sajuYearAt(Date.now())}
-          lastDoc={lastReport} onDoc={setLastReport}
-          onOpenSettings={() => { setReportOpen(false); setSettingsOpen(true); }}
+          kind={report.kind} subjects={report.subjects} ageMode={ageMode} defaultYear={report.year}
+          onOpenSettings={() => { setReport(null); setSettingsOpen(true); }}
           showToast={showToast}
-          onClose={() => setReportOpen(false)}
+          onClose={() => setReport(null)}
         />
       )}
       {preview && (

@@ -11,6 +11,7 @@ import {
 } from "../lib/viewModel";
 import { CharTile } from "./CharTile";
 import { IconClock, IconNext, IconPrev } from "./Icons";
+import type { Subject } from "../lib/report";
 import { MiniStrip } from "./MiniStrip";
 import { PersonSheet } from "./PersonSheet";
 
@@ -22,6 +23,8 @@ interface Props {
   reading: boolean;
   ageMode: AgeMode;
   onSaveHistory(h: HistoryInput): void;
+  /** 사주 리포트용: 채워진 자리의 사람들과 기준 연도 */
+  onReportContext?(ctx: { subjects: Subject[]; year: number }): void;
 }
 
 const SLOTS = [
@@ -39,7 +42,7 @@ const memory: Record<SlotKind, { year: number | null; sels: Record<number, Perso
   family: { year: null, sels: {} },
 };
 
-export function MultiPage({ kind, history, fallbackFirst, reading, ageMode, onSaveHistory }: Props) {
+export function MultiPage({ kind, history, fallbackFirst, reading, ageMode, onSaveHistory, onReportContext }: Props) {
   const now = useMemo(() => Date.now(), []);
   const thisYear = useMemo(() => sajuYearAt(now), [now]);
   const [slots, setSlots] = useState<(HistoryInput | null)[]>(() => {
@@ -67,6 +70,12 @@ export function MultiPage({ kind, history, fallbackFirst, reading, ageMode, onSa
   }, [ageMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const analyses = useMemo(() => slots.map((h) => (h ? analyzeEntry(h) : null)), [slots]);
+  useEffect(() => {
+    const subjects: Subject[] = [];
+    slots.forEach((h, i) => { const a = analyses[i]; if (h && a) subjects.push({ entry: h, analysis: a, label: SLOTS[i].slot }); });
+    onReportContext?.({ subjects, year });
+  }, [slots, analyses, year, onReportContext]);
+
   const chips = useMemo(
     () => (kind === "pair" && analyses[0] && analyses[1] ? compatChips(analyses[0].chart, analyses[1].chart) : []),
     [kind, analyses],

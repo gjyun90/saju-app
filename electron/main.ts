@@ -2,6 +2,7 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from "electron";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { endpoint, headers, isProvider, type Provider } from "../src/renderer/lib/ai";
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 
@@ -61,52 +62,76 @@ const safeName = (v: unknown, fallback: string) =>
   String(v ?? fallback).replace(/[\\/:*?"<>|\r\n]/g, "_").slice(0, 100) || fallback;
 
 // ---------------- AI 연결 ----------------
-// API 키는 OS 암호화 저장소(safeStorage, Windows는 DPAPI)로 암호화해 사용자 데이터 폴더에 저장.
+// API 키는 OS 암호화 저장소(safeStorage, Windows는 DPAPI)로 암호화해 사용자 데이터 폴더에 회사별로 저장.
 // 화면(렌더러)에는 키를 돌려주지 않고, 요청은 이 메인 프로세스가 대신 보낸다.
-const keyFile = () => path.join(app.getPath("userData"), "ai-key.bin");
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+const keyFile = (p: Provider) => path.join(app.getPath("userData"), `ai-key-${p}.bin`);
+const legacyKeyFile = () => path.join(app.getPath("userData"), "ai-key.bin"); // 1단계(Claude 전용)
 
-async function readKey(): Promise<string | null> {
+async function readKeyFile(file: string): Promise<string | null> {
   try {
-    const buf = await readFile(keyFile());
+    const buf = await readFile(file);
     if (buf[0] === 0x45 && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(buf.subarray(1)); // 'E' + 암호문
     if (buf[0] === 0x50) return buf.subarray(1).toString("utf8"); // 'P' + 평문 (암호화를 쓸 수 없는 환경)
   } catch { /* 없음 */ }
   return null;
 }
 
+async function writeKey(p: Provider, k: string | null): Promise<void> {
+  if (!k) {
+    await rm(keyFile(p), { force: true });
+    if (p === "anthropic") await rm(legacyKeyFile(), { force: true });
+  } else if (safeStorage.isEncryptionAvailable()) {
+    await writeFile(keyFile(p), Buffer.concat([Buffer.from("E"), safeStorage.encryptString(k)]));
+  } else {
+    await writeFile(keyFile(p), Buffer.concat([Buffer.from("P"), Buffer.from(k, "utf8")]));
+  }
+}
+
+async function readKey(p: Provider): Promise<string | null> {
+  const k = await readKeyFile(keyFile(p));
+  if (k || p !== "anthropic") return k;
+  const old = await readKeyFile(legacyKeyFile());
+  if (old) { await writeKey(p, old); await rm(legacyKeyFile(), { force: true }); }
+  return old;
+}
+
 const hint = (k: string) => (k.length > 10 ? `${k.slice(0, 7)}…${k.slice(-4)}` : "저장됨");
 
-async function keyInfo() {
-  const k = await readKey();
+async function keyInfo(p: Provider) {
+  const k = await readKey(p);
   return { hasKey: !!k, hint: k ? hint(k) : "", secure: safeStorage.isEncryptionAvailable() };
 }
 
-ipcMain.handle("ai:keyInfo", () => keyInfo());
+const providerOf = (v: unknown): Provider => {
+  if (!isProvider(v)) throw new Error("알 수 없는 AI 제공사");
+  return v;
+};
 
-ipcMain.handle("ai:setKey", async (_e, key: unknown) => {
-  const k = typeof key === "string" ? key.trim() : "";
-  if (!k) await rm(keyFile(), { force: true });
-  else if (safeStorage.isEncryptionAvailable()) await writeFile(keyFile(), Buffer.concat([Buffer.from("E"), safeStorage.encryptString(k)]));
-  else await writeFile(keyFile(), Buffer.concat([Buffer.from("P"), Buffer.from(k, "utf8")]));
-  return keyInfo();
+ipcMain.handle("ai:keyInfo", (_e, p: unknown) => keyInfo(providerOf(p)));
+
+ipcMain.handle("ai:setKey", async (_e, p: unknown, key: unknown) => {
+  const prov = providerOf(p);
+  await writeKey(prov, typeof key === "string" && key.trim() ? key.trim() : null);
+  return keyInfo(prov);
 });
 
 const inflight = new Map<string, AbortController>();
 
-ipcMain.handle("ai:messages", async (_e, id: unknown, body: unknown) => {
-  const key = await readKey();
+ipcMain.handle("ai:request", async (_e, id: unknown, p: unknown, model: unknown, body: unknown) => {
+  let prov: Provider, url: string;
+  try {
+    prov = providerOf(p);
+    url = endpoint(prov, String(model));
+  } catch (err) {
+    return { status: 0, body: "", error: (err as Error).message };
+  }
+  const key = await readKey(prov);
   if (!key) return { status: 0, body: "", error: "AI 연결이 설정되지 않았습니다. 설정 > AI 연결에서 API 키를 입력하세요" };
   const ctl = new AbortController();
   const rid = String(id);
   inflight.set(rid, ctl);
   try {
-    const res = await fetch(ANTHROPIC_URL, {
-      method: "POST",
-      signal: ctl.signal,
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify(body),
-    });
+    const res = await fetch(url, { method: "POST", signal: ctl.signal, headers: headers(prov, key, false), body: JSON.stringify(body) });
     return { status: res.status, body: await res.text() };
   } catch (err) {
     if (ctl.signal.aborted) return { status: 0, body: "", error: "취소됨" };

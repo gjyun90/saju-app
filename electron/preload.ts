@@ -7,9 +7,9 @@ export interface AiRawResponse { status: number; body: string; error?: string }
 export interface SajuDesktopApi {
   platform: "electron";
   saveScreenshot(suggestedName: string): Promise<{ saved: boolean; path?: string; error?: string }>;
-  aiKeyInfo(): Promise<AiKeyInfo>;
-  aiSetKey(key: string | null): Promise<AiKeyInfo>;
-  aiMessages(id: string, body: unknown): Promise<AiRawResponse>;
+  aiKeyInfo(provider: string): Promise<AiKeyInfo>;
+  aiSetKey(provider: string, key: string | null): Promise<AiKeyInfo>;
+  aiRequest(id: string, provider: string, model: string, body: unknown): Promise<AiRawResponse>;
   aiAbort(id: string): Promise<void>;
   saveReportPdf(suggestedName: string): Promise<{ saved: boolean; path?: string; error?: string }>;
   showItemInFolder(path: string): Promise<void>;
@@ -18,9 +18,9 @@ export interface SajuDesktopApi {
 const api: SajuDesktopApi = {
   platform: "electron",
   saveScreenshot: (suggestedName) => ipcRenderer.invoke("capture:save", suggestedName),
-  aiKeyInfo: () => ipcRenderer.invoke("ai:keyInfo"),
-  aiSetKey: (key) => ipcRenderer.invoke("ai:setKey", key),
-  aiMessages: (id, body) => ipcRenderer.invoke("ai:messages", id, body),
+  aiKeyInfo: (provider) => ipcRenderer.invoke("ai:keyInfo", provider),
+  aiSetKey: (provider, key) => ipcRenderer.invoke("ai:setKey", provider, key),
+  aiRequest: (id, provider, model, body) => ipcRenderer.invoke("ai:request", id, provider, model, body),
   aiAbort: (id) => ipcRenderer.invoke("ai:abort", id),
   saveReportPdf: (suggestedName) => ipcRenderer.invoke("report:pdf", suggestedName),
   showItemInFolder: (path) => ipcRenderer.invoke("shell:showItem", path),
