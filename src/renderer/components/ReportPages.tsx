@@ -2,6 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ELEMENT_HANJA, STEMS, compatChips, ganzhiHanja, seunFor, type CompatTone } from "../../engine";
 import { modelText, type Provider } from "../lib/ai";
+import type { GenAttempt } from "../lib/reportGen";
 import { elementCounts, personMeta } from "../lib/multiView";
 import {
   DISCLAIMER, DISCLAIMER_CALC, EL_NAME, KIND_LABEL, PROMPT_VERSION, crossRelations, itemDef, personData,
@@ -14,7 +15,7 @@ import {
 import { CharTile } from "./CharTile";
 
 export type SectionStatus = "wait" | "run" | "done" | "error" | "off";
-export interface SectionState { status: SectionStatus; data?: Section; error?: string }
+export interface SectionState { status: SectionStatus; data?: Section; error?: string; note?: string; attempts?: GenAttempt[] }
 
 export interface ReportDoc {
   id?: number;               // 보관함 번호

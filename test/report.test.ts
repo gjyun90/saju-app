@@ -55,7 +55,7 @@ describe("AI로 보내는 데이터", () => {
     expect(systemPrompt("friendly")).toMatch(/다시 계산하거나/);
     expect(systemPrompt("friendly")).toMatch(/근거를 먼저/);
     expect(systemPrompt("friendly")).toMatch(/명리 용어를 포함하되 친절하고 쉬운/);
-    expect(itemPrompt(itemDef("study"), "brief")).toMatch(/\[요청 항목\] 학업[\s\S]*paragraphs는 1개/);
+    expect(itemPrompt(itemDef("study"), "brief")).toMatch(/\[요청 항목\] 학업[\s\S]*paragraphs: 1개/);
     expect(itemPrompt(itemDef("months"), "detailed")).toMatch(/"months"/);
     expect(COVER_PROMPT).toMatch(/headline/);
     expect(dataPrompt(d).startsWith("[사주 데이터]\n{")).toBe(true);
@@ -82,7 +82,7 @@ describe("응답 검사", () => {
   });
 });
 
-describe("AI 요청 (회사별)", () => {
+describe("AI 요청 (Claude)", () => {
   const r = { system: "S", data: "D", instruction: "I", maxTokens: 100 };
   it("Claude: system과 사주 데이터는 캐시, 항목 요청은 마지막", () => {
     const b = buildBody("anthropic", "claude-sonnet-5-5", r) as { system: { text: string; cache_control?: unknown }[]; messages: { content: { text: string; cache_control?: unknown }[] }[] };
@@ -92,31 +92,17 @@ describe("AI 요청 (회사별)", () => {
     expect(headers("anthropic", "k", true)).toMatchObject({ "x-api-key": "k", "anthropic-dangerous-direct-browser-access": "true" });
     expect(headers("anthropic", "k", false)).not.toHaveProperty("anthropic-dangerous-direct-browser-access");
   });
-  it("ChatGPT: Responses API, JSON 형식, 추론 low", () => {
-    const b = buildBody("openai", "gpt-6.2-sol", r) as Record<string, unknown>;
-    expect(endpoint("openai", "gpt-6.2-sol")).toBe("https://api.openai.com/v1/responses");
-    expect(b).toMatchObject({ model: "gpt-6.2-sol", instructions: "S", reasoning: { effort: "low" }, text: { format: { type: "json_object" } } });
-    expect(headers("openai", "k", true).authorization).toBe("Bearer k");
+  it("모델 이름 검사", () => {
+    expect(endpoint("anthropic", "claude-sonnet-5-5")).toBe("https://api.anthropic.com/v1/messages");
+    expect(() => endpoint("anthropic", "../x")).toThrow();
   });
-  it("Gemini: 모델이 주소에, JSON 응답, 생각 수준", () => {
-    expect(endpoint("gemini", "gemini-3.8-flash")).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
-    expect(() => endpoint("gemini", "../x")).toThrow();
-    const b = buildBody("gemini", "gemini-3.5-flash-lite", r) as { generationConfig: Record<string, unknown>; contents: { parts: { text: string }[] }[] };
-    expect(b.generationConfig).toMatchObject({ responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "minimal" } });
-    expect(b.contents[0].parts.map((x) => x.text)).toEqual(["D", "I"]);
-    expect(headers("gemini", "k", true)["x-goog-api-key"]).toBe("k");
-  });
-  it("회사별 응답에서 글 꺼내기", () => {
-    expect(parseText("anthropic", JSON.stringify({ content: [{ type: "text", text: "가" }, { type: "text", text: "나" }] }))).toBe("가나");
-    expect(parseText("openai", JSON.stringify({ output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: "{}" }] }] }))).toBe("{}");
-    expect(parseText("gemini", JSON.stringify({ candidates: [{ content: { parts: [{ text: "생각", thought: true }, { text: "{\"a\":1}" }] }, finishReason: "STOP" }] }))).toBe('{"a":1}');
-    expect(() => parseText("openai", JSON.stringify({ status: "incomplete", output: [] }))).toThrow(/길이 제한/);
-    expect(() => parseText("gemini", JSON.stringify({ candidates: [{ finishReason: "SAFETY" }] }))).toThrow(/SAFETY/);
+  it("응답에서 글 꺼내기", () => {
+    expect(parseText("anthropic", JSON.stringify({ content: [{ type: "text", text: "가" }, { type: "text", text: "나" }], stop_reason: "end_turn" }))).toBe("가나");
+    expect(() => parseText("anthropic", JSON.stringify({ content: [], stop_reason: "end_turn" }))).toThrow(/비어/);
   });
   it("오류 문구", () => {
     expect(aiErrorMessage("anthropic", 401, "").message).toMatch(/Claude API 키/);
-    expect(aiErrorMessage("gemini", 400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}').message).toMatch(/Gemini API 키/);
-    expect(aiErrorMessage("openai", 429, '{"error":{"message":"You exceeded your current quota"}}').message).toMatch(/크레딧|한도/);
+    expect(aiErrorMessage("anthropic", 404, "").message).toMatch(/모델/);
     expect(aiErrorMessage("anthropic", 429, "").retryable).toBe(true);
     expect(aiErrorMessage("anthropic", 400, '{"error":{"message":"Your credit balance is too low"}}').message).toMatch(/크레딧/);
     expect(keyHint("sk-ant-api03-abcdefgh1234")).toBe("sk-ant-…1234");
@@ -134,14 +120,13 @@ describe("AI 요청 (회사별)", () => {
     expect(peak).toBe(3);
     expect(out.filter((x) => x.status === "rejected")).toHaveLength(1);
   });
-  it("비용 추정: 모델이 클수록 비싸고, 가격을 모르면 null", () => {
+  it("비용 추정: 모델이 클수록, 사람이 많을수록 비쌈", () => {
     const items = PRESETS[2].items;
     const haiku = estimateUsd(items, "detailed", modelInfo("anthropic", "claude-haiku-5-5"))!;
     const sonnet = estimateUsd(items, "detailed", modelInfo("anthropic", "claude-sonnet-5-5"))!;
     expect(haiku).toBeLessThan(sonnet);
     expect(sonnet).toBeLessThan(0.5);
     expect(estimateUsd(items, "detailed", modelInfo("anthropic", "claude-sonnet-5-5"), 4)!).toBeGreaterThan(sonnet);
-    expect(estimateUsd(items, "detailed", modelInfo("gemini", "gemini-3.8-flash"))).toBeNull();
   });
   it("파일 이름", () => {
     expect(reportFileName({ ...A, name: "홍 길/동" }, 2026, NOW)).toBe("사주리포트_홍_길_동_2026_20261127.pdf");

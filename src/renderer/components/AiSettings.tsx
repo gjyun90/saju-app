@@ -1,39 +1,24 @@
 import { useEffect, useState } from "react";
-import {
-  PROVIDERS, getKeyInfo, loadModel, loadProvider, providerInfo, saveKey, saveModel, saveProvider, testConnection,
-  type KeyInfo, type Provider,
-} from "../lib/ai";
+import { getKeyInfo, loadModel, providerInfo, saveKey, saveModel, testConnection, type KeyInfo } from "../lib/ai";
 
-/** 설정 > AI 연결: 사용할 회사, 회사별 API 키(이 기기에만 저장)와 모델 */
+const P = "anthropic" as const;
+
+/** 설정 > AI 연결: Claude API 키(이 기기에만 저장)와 모델 */
 export function AiSettings() {
-  const [provider, setProvider] = useState<Provider>(loadProvider);
-  const [infos, setInfos] = useState<Partial<Record<Provider, KeyInfo>>>({});
+  const pi = providerInfo(P);
+  const [info, setInfo] = useState<KeyInfo | null>(null);
   const [input, setInput] = useState("");
-  const [model, setModel] = useState(() => loadModel(provider));
+  const [model, setModel] = useState(() => loadModel(P));
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const pi = providerInfo(provider);
-  const info = infos[provider];
 
-  useEffect(() => {
-    Promise.all(PROVIDERS.map((p) => getKeyInfo(p.id).then((k) => [p.id, k] as const).catch(() => [p.id, { hasKey: false, hint: "", secure: false }] as const)))
-      .then((all) => setInfos(Object.fromEntries(all)));
-  }, []);
-
-  const pick = (p: Provider) => {
-    setProvider(p);
-    saveProvider(p);
-    setModel(loadModel(p));
-    setInput("");
-    setMsg(null);
-  };
+  useEffect(() => { getKeyInfo(P).then(setInfo).catch(() => setInfo({ hasKey: false, hint: "", secure: false })); }, []);
 
   const save = async () => {
     setBusy(true);
     setMsg(null);
     try {
-      const k = await saveKey(provider, input);
-      setInfos((v) => ({ ...v, [provider]: k }));
+      setInfo(await saveKey(P, input));
       setInput("");
       setMsg({ text: "키를 저장했습니다. [연결 테스트]로 확인하세요.", ok: true });
     } catch (e) {
@@ -41,16 +26,15 @@ export function AiSettings() {
     } finally { setBusy(false); }
   };
   const remove = async () => {
-    const k = await saveKey(provider, null);
-    setInfos((v) => ({ ...v, [provider]: k }));
+    setInfo(await saveKey(P, null));
     setMsg({ text: "키를 지웠습니다", ok: true });
   };
   const test = async () => {
     setBusy(true);
     setMsg({ text: "연결 확인 중…", ok: true });
     try {
-      await testConnection(provider, model);
-      setMsg({ text: `${pi.label}에 연결되었습니다`, ok: true });
+      await testConnection(P, model);
+      setMsg({ text: "Claude에 연결되었습니다", ok: true });
     } catch (e) {
       setMsg({ text: (e as Error).message, ok: false });
     } finally { setBusy(false); }
@@ -58,20 +42,10 @@ export function AiSettings() {
 
   return (
     <div className="set-group">
-      <h3>AI 연결 <span className="muted">· 사주 리포트용</span></h3>
-      <div className="set-row">
-        <span className="set-text" id="lbl-prov"><b>사용할 AI</b><small>리포트는 여기서 고른 회사의 AI로 만듭니다</small></span>
-        <div className="seg" role="group" aria-labelledby="lbl-prov">
-          {PROVIDERS.map((p) => (
-            <button key={p.id} type="button" style={{ padding: "0 10px" }} aria-pressed={provider === p.id} onClick={() => pick(p.id)}>
-              {p.label}{p.id === "anthropic" ? " (추천)" : ""}{infos[p.id]?.hasKey ? " ✓" : ""}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h3>AI 연결 <span className="muted">· 사주 리포트용 Claude</span></h3>
       <div className="set-row" style={{ alignItems: "flex-start", flexDirection: "column", gap: 8, paddingBottom: 8 }}>
         <span className="set-text">
-          <b>{pi.label} API 키 {info?.hasKey && <span className="muted" style={{ fontWeight: 400 }}>· 저장됨 {info.hint}</span>}</b>
+          <b>Claude API 키 {info?.hasKey && <span className="muted" style={{ fontWeight: 400 }}>· 저장됨 {info.hint}</span>}</b>
           <small>
             <a href={pi.keyUrl} target="_blank" rel="noreferrer">{pi.keyUrl.replace(/^https:\/\//, "")}</a>에서 발급한 키를 붙여 넣으세요.
             키는 이 기기에만 {info?.secure ? "암호화해 " : ""}저장되고 백업 파일에는 들어가지 않습니다. 콘솔에서 월 사용 한도를 정해 두면 안전합니다.
@@ -79,7 +53,7 @@ export function AiSettings() {
         </span>
         <div className="row" style={{ width: "100%" }}>
           <input className="input" style={{ flex: 1, minWidth: 0 }} type="password" autoComplete="off" spellCheck={false}
-            placeholder={info?.hasKey ? "새 키로 바꾸려면 입력" : pi.keyHint} aria-label={`${pi.label} API 키`}
+            placeholder={info?.hasKey ? "새 키로 바꾸려면 입력" : pi.keyHint} aria-label="Claude API 키"
             value={input} onChange={(e) => setInput(e.target.value)} />
           <button type="button" className="btn" disabled={!input.trim() || busy} onClick={save}>저장</button>
           {info?.hasKey && <button type="button" className="btn" disabled={busy} onClick={remove}>지우기</button>}
@@ -90,7 +64,7 @@ export function AiSettings() {
         <div className="seg" role="group" aria-labelledby="lbl-model">
           {pi.models.map((m) => (
             <button key={m.id} type="button" style={{ padding: "0 10px" }} aria-pressed={model === m.id} title={m.name}
-              onClick={() => { setModel(m.id); saveModel(provider, m.id); }}>{m.label}</button>
+              onClick={() => { setModel(m.id); saveModel(P, m.id); }}>{m.label}</button>
           ))}
         </div>
       </div>

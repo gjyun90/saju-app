@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AiError, callAi, getKeyInfo, loadModel, loadProvider, modelInfo, modelText, providerInfo, runLimited,
+  callAi, getKeyInfo, loadModel, loadProvider, modelInfo, modelText, providerInfo, runLimited,
   type KeyInfo, type Provider,
 } from "../lib/ai";
 import { capturePagesJpeg } from "../lib/capture";
@@ -9,10 +9,11 @@ import { personMeta } from "../lib/multiView";
 import { imagesToPdf } from "../lib/pdf";
 import { isDesktop } from "../lib/platform";
 import {
-  KIND_LABEL, coverPrompt, dataPrompt, estimateUsd, itemDef, itemPrompt, itemsFor, maxTokensFor, normalizeItems,
+  KIND_LABEL, PROMPT_VERSION, coverPrompt, dataPrompt, estimateUsd, itemDef, itemPrompt, itemsFor, maxTokensFor, normalizeItems,
   parseSection, presetsFor, reportData, reportFileName, systemPrompt,
   type ItemDef, type ItemId, type ReportKind, type ReportLength, type ReportOptions, type ReportTone, type Section, type Subject,
 } from "../lib/report";
+import { GenError, diagnosticText, generateSection, type GenAttempt } from "../lib/reportGen";
 import { ReportStore, fromRecord, sameTarget, toRecord, type ReportRecord } from "../lib/reportStore";
 import { shareOrDownload } from "../lib/share";
 import type { AgeMode } from "../lib/viewModel";
@@ -109,7 +110,7 @@ export function ReportDialog({ kind, subjects, ageMode, defaultYear, onOpenSetti
   }, [setDoc, refreshArchive, showToast]);
 
   // ---- AI 호출 ----
-  const runSection = useCallback(async (d: ReportDoc, target: "cover" | ItemDef, signal: AbortSignal): Promise<Section> => {
+  const runSection = useCallback(async (d: ReportDoc, target: "cover" | ItemDef, signal: AbortSignal, onRetry: (a: GenAttempt) => void): Promise<Section> => {
     const people = d.subjects.length;
     const req = {
       system: systemPrompt(d.options.tone),
@@ -118,12 +119,7 @@ export function ReportDialog({ kind, subjects, ageMode, defaultYear, onOpenSetti
       maxTokens: maxTokensFor(target, d.options.length, people),
     };
     const shape = target === "cover" ? "cover" : target.shape;
-    let lastErr: unknown;
-    for (let attempt = 0; attempt < 2; attempt++) { // 형식이 틀리면 한 번 더
-      const text = await callAi(d.provider!, d.model!, req, signal);
-      try { return parseSection(text, shape); } catch (e) { lastErr = e; }
-    }
-    throw new AiError(`응답 형식이 올바르지 않습니다 (${(lastErr as Error).message})`, true);
+    return generateSection((r, sg) => callAi(d.provider!, d.model!, r, sg), req, shape, signal, { onRetry });
   }, []);
 
   const setSection = useCallback((id: "cover" | ItemId, st: SectionState) => {
@@ -136,21 +132,38 @@ export function ReportDialog({ kind, subjects, ageMode, defaultYear, onOpenSetti
     const ctl = new AbortController();
     abortRef.current?.abort();
     abortRef.current = ctl;
+    let fatal: string | null = null; // 키·잔액·모델 오류면 나머지도 멈춤
     targets.forEach((t) => setSection(t, { status: "wait" }));
     await runLimited(targets.map((t) => async () => {
-      if (ctl.signal.aborted) { setSection(t, { status: "error", error: "취소됨" }); return; }
+      if (ctl.signal.aborted) { setSection(t, { status: "error", error: fatal ?? "취소됨" }); return; }
       setSection(t, { status: "run" });
       try {
-        const data = await runSection(docRef.current!, t === "cover" ? "cover" : itemDef(t), ctl.signal);
+        const data = await runSection(docRef.current!, t === "cover" ? "cover" : itemDef(t), ctl.signal,
+          (a) => setSection(t, { status: "run", note: `다시 시도 중 (${a.attempt + 1}회차)` }));
         setSection(t, { status: "done", data });
       } catch (e) {
-        if (ctl.signal.aborted || (e as DOMException).name === "AbortError") { setSection(t, { status: "error", error: "취소됨" }); return; }
+        if (e instanceof GenError) {
+          setSection(t, { status: "error", error: e.message, attempts: e.attempts });
+          if (e.fatal && !fatal) { fatal = `멈춤: ${e.message}`; ctl.abort(); }
+          return;
+        }
+        if (ctl.signal.aborted || (e as DOMException).name === "AbortError") { setSection(t, { status: "error", error: fatal ?? "취소됨" }); return; }
         setSection(t, { status: "error", error: (e as Error).message });
       }
-    }), 3);
+    }), 2); // 동시 요청 2개 (요청 한도 초과를 줄임)
     if (abortRef.current === ctl) abortRef.current = null;
     await persist(); // 보관함에 자동 저장
   }, [runSection, setSection, persist]);
+
+  const copyDiagnostics = async (title: string, st: SectionState | undefined) => {
+    const d = docRef.current;
+    const text = diagnosticText({
+      provider: d?.provider ?? "-", model: d?.model ?? "-", item: title, prompt: PROMPT_VERSION,
+      attempts: st?.attempts ?? [{ attempt: 1, code: "other", message: st?.error ?? "", detail: "" }],
+    });
+    try { await navigator.clipboard.writeText(text); showToast("오류 내용을 복사했습니다. 대화창에 붙여 넣어 보내 주세요"); }
+    catch { showToast("복사하지 못했습니다", "error"); }
+  };
 
   const openDoc = (d: ReportDoc) => {
     docRef.current = d;
@@ -261,7 +274,7 @@ export function ReportDialog({ kind, subjects, ageMode, defaultYear, onOpenSetti
               ) : archive.map((r) => (
                 <div key={r.id} className="rarch-row">
                   <span className="kind">{KIND_LABEL[r.kind]}</span>
-                  <span className="who"><b>{r.names.join(" · ")}</b><small>{r.year}년 · {kstDateTime(r.createdAt)} · {r.provider && r.model && (r.provider === "anthropic" || r.provider === "openai" || r.provider === "gemini") ? modelText(r.provider, r.model) : "AI 없음"}</small></span>
+                  <span className="who"><b>{r.names.join(" · ")}</b><small>{r.year}년 · {kstDateTime(r.createdAt)} · {r.provider === "anthropic" && r.model ? modelText(r.provider, r.model) : r.model ?? "AI 없음"}</small></span>
                   <button type="button" className="btn" onClick={() => openRecord(r)}>열기</button>
                   <button type="button" className="btn" aria-label={`${r.names.join(", ")} 리포트 삭제`} onClick={() => removeRecord(r)}>삭제</button>
                 </div>
@@ -388,8 +401,11 @@ export function ReportDialog({ kind, subjects, ageMode, defaultYear, onOpenSetti
               {list.map((x) => (
                 <li key={x.id} className={`st-${x.st?.status}`}>
                   <span className="dot" aria-hidden="true" />
-                  <span className="nm">{x.title}</span>
+                  <span className="nm">{x.title}{x.st?.status === "run" && x.st.note && <small>{x.st.note}</small>}{x.st?.status === "error" && <small className="err">{x.st.error}</small>}</span>
                   <span className="stt">{STATUS_TEXT[x.st?.status ?? "off"]}</span>
+                  {x.st?.status === "error" && (
+                    <button type="button" className="btn mini" title="오류 내용 복사" aria-label={`${x.title} 오류 내용 복사`} onClick={() => copyDiagnostics(x.title, x.st)}>복사</button>
+                  )}
                   {(x.st?.status === "done" || x.st?.status === "error") && !running && canRetry && (
                     <button type="button" className="btn mini" onClick={() => { setPdf(null); void runTargets([x.id]); }}>다시</button>
                   )}

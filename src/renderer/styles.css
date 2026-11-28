@@ -609,3 +609,7 @@ fieldset.field legend { margin-bottom: 4px; }
 .r-fam-el { display: flex; flex-direction: column; gap: 5px; max-width: 360px; margin-top: 6px; font-size: 12.5px; }
 .r-month.multi { grid-template-columns: 70px 36px 120px minmax(0, 1fr); }
 .r-month .gl { display: block; white-space: nowrap; }
+.rrun-list .nm { display: flex; flex-direction: column; min-width: 0; }
+.rrun-list .nm small { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.rrun-list .nm small.err { color: #8E1F1F; word-break: break-all; }
+.rrun-list li.st-error { align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }

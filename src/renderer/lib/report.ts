@@ -290,7 +290,8 @@ export function reportData(kind: ReportKind, subjects: Subject[], opts: Pick<Rep
 }
 
 // ---------------- 프롬프트 ----------------
-export const PROMPT_VERSION = "p2-2026-11-28";
+// p3: 형식 규칙을 항목별 요청 끝으로 옮김(표지와 본문 형식이 섞이지 않게), JSON 깨짐 방지 규칙, 스키마 강제
+export const PROMPT_VERSION = "p3-2026-11-28";
 
 export function systemPrompt(tone: ReportTone): string {
   return [
@@ -305,16 +306,16 @@ export function systemPrompt(tone: ReportTone): string {
     `4. 말투: ${TONE_TEXT[tone]}. 존댓말(~해요/~합니다)로 씁니다.`,
     "5. 문단마다 근거를 먼저 짧게 밝힙니다 (예: '월지 寅木이 편재라서 …'). 근거 없는 일반론은 쓰지 않습니다.",
     "6. 강점 → 주의할 점 → 활용 방법의 순서로 균형 있게 씁니다.",
-    "7. 요청한 항목의 주제만 씁니다. '이 리포트의 다른 항목'에 있는 주제는 다루지 않거나 한 문장 이내로만 언급해 내용이 겹치지 않게 합니다.",
-    "8. summary는 60자 이내의 한 문장, points는 각 25자 이내의 짧은 구절 3개입니다.",
+    "7. 요청한 항목의 주제만 씁니다. '이 리포트의 다른 항목'에 있는 주제는 다루지 않거나 한 문장 이내로만 언급합니다.",
+    "8. 사람은 데이터의 name 값으로만 부릅니다.",
     "",
     "[안전]",
     "9. 단정적인 예언이나 불안을 키우는 표현(죽음, 사고, 이혼, 큰 병 등)은 쓰지 않고, 경향과 가능성, 대처 방법 중심으로 씁니다.",
     "10. 의료·법률·투자 판단을 내리지 않습니다. 건강은 생활 습관 수준으로만 말합니다.",
-    "11. 사람은 데이터의 name 값으로만 부릅니다.",
     "",
-    "[형식]",
-    "12. 응답은 요청한 형식의 JSON 객체 하나만 출력합니다. 코드 블록, 머리말, 맺음말 없이.",
+    "[출력]",
+    "11. 매 요청 끝의 [출력 형식]에 적힌 키만 가진 JSON 객체 하나로 답합니다. 코드 블록(```), 머리말, 맺음말, 설명을 붙이지 않습니다.",
+    "12. 문자열 안에서는 큰따옴표(\") 대신 작은따옴표(')나 「」를 쓰고, 줄바꿈을 넣지 않습니다.",
   ].join("\n");
 }
 
@@ -323,41 +324,86 @@ export function dataPrompt(d: ReportData | PersonData): string {
 }
 
 function lengthText(len: ReportLength, people: number): string {
-  if (people <= 1) return len === "brief" ? "paragraphs는 1개(3~4문장)" : "paragraphs는 2~3개(각 3~5문장)";
+  if (people <= 1) return len === "brief" ? "1개(3~4문장)" : "2~3개(각 3~5문장)";
   return len === "brief"
-    ? `paragraphs는 사람마다 1개(2~3문장)와 마지막에 비교 1개, 모두 ${people + 1}개`
-    : `paragraphs는 사람마다 1~2개(각 3~4문장)와 마지막에 비교·어울림 1개`;
+    ? `사람마다 1개(2~3문장)와 마지막 비교 1개, 모두 ${people + 1}개`
+    : `사람마다 1~2개(각 3~4문장)와 마지막 비교·어울림 1개`;
 }
 
 const MULTI_NOTE = "사람이 여럿입니다. 문단마다 한 사람씩 name으로 시작해 설명하고(예: 'A는 …'), 마지막 문단에서 서로 비교되거나 어울리는 점을 짚어 주세요.";
+
+// ---- 응답 스키마 (회사별 형식 강제 기능에 그대로 전달) ----
+const S = (description: string) => ({ type: "string", description });
+const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+
+export const SCHEMAS = {
+  cover: obj({
+    headline: S("이 리포트 전체를 40자 이내 한 문장으로 요약"),
+    keywords: { type: "array", items: S("2~8자 키워드"), description: "키워드 3~5개" },
+  }),
+  text: obj({
+    summary: S("이 항목의 60자 이내 한 문장 요약"),
+    paragraphs: { type: "array", items: S("문단 하나"), description: "본문 문단들" },
+    points: { type: "array", items: S("25자 이내 핵심 구절"), description: "핵심 3개" },
+  }),
+  months: obj({
+    summary: S("한 해 흐름 60자 이내 한 문장"),
+    months: { type: "array", items: obj({ month: S("데이터의 month 값 그대로 (예: 2월)"), text: S("그달의 흐름 한두 문장") }), description: "데이터 순서대로 12개" },
+    points: { type: "array", items: S("25자 이내 핵심 구절"), description: "핵심 3개" },
+  }),
+} as const;
+export type Shape = keyof typeof SCHEMAS;
+
+const FORMAT_RULE = "키 이름과 개수를 정확히 지키고, 다른 키를 더하지 마세요.";
 
 export function itemPrompt(def: ItemDef, len: ReportLength, people = 1, others: ItemId[] = []): string {
   const multi = people > 1 && def.id !== "relation" && def.id !== "family";
   const guide = def.shape === "months" && people > 1
     ? `${def.guide} 각 달의 text에는 사람마다 한 문장씩, name으로 시작해 함께 적으세요.`
     : multi ? `${def.guide}\n${MULTI_NOTE}` : def.guide;
-  const shape = def.shape === "months"
-    ? '{"summary": "한 해 흐름 한 문장", "months": [{"month": "2월", "text": "…"}, … 12개], "points": ["핵심 1", "핵심 2", "핵심 3"]}'
-    : `{"summary": "한 문장 요약", "paragraphs": ["문단", …], "points": ["핵심 1", "핵심 2", "핵심 3"]} — ${lengthText(len, def.id === "relation" || def.id === "family" ? 1 : people)}`;
+  const format = def.shape === "months"
+    ? [
+      "{\"summary\": \"한 해 흐름 한 문장\", \"months\": [{\"month\": \"2월\", \"text\": \"한두 문장\"}, …], \"points\": [\"핵심1\", \"핵심2\", \"핵심3\"]}",
+      "- months: 데이터의 months 순서대로 12개, month 값은 데이터 그대로",
+    ]
+    : [
+      "{\"summary\": \"한 문장\", \"paragraphs\": [\"문단\", …], \"points\": [\"핵심1\", \"핵심2\", \"핵심3\"]}",
+      `- paragraphs: ${lengthText(len, def.id === "relation" || def.id === "family" ? 1 : people)}`,
+    ];
   const rest = others.filter((id) => id !== def.id).map((id) => itemDef(id).title);
   return [
     `[요청 항목] ${def.title}`,
     guide,
     rest.length ? `\n[이 리포트의 다른 항목] ${rest.join(", ")} — 이 주제들은 다른 항목에서 다루므로 겹치지 않게 하세요.` : "",
-    `\n출력 JSON 형식: ${shape}`,
+    "\n[출력 형식] 아래 JSON 객체 하나만",
+    format[0],
+    "- summary: 60자 이내 한 문장",
+    format[1],
+    "- points: 25자 이내 짧은 구절 3개",
+    `- ${FORMAT_RULE}`,
   ].filter(Boolean).join("\n");
 }
 
 export function coverPrompt(kind: ReportKind): string {
   const what = kind === "person" ? "이 사람의 사주 전체와 기준 연도의 흐름" : kind === "pair" ? "두 사람의 관계와 기준 연도의 흐름" : "이 가족의 기운 균형과 기준 연도의 흐름";
-  return `[요청 항목] 표지 요약\n${what}을 한 줄로 요약하세요.\n\n출력 JSON 형식: {"headline": "40자 이내 한 줄 요약", "keywords": ["키워드", … 3~5개]}`;
+  return [
+    "[요청 항목] 표지 요약",
+    `${what}을 표지에 올릴 한 줄로 요약하세요. 본문은 쓰지 않습니다.`,
+    "",
+    "[출력 형식] 아래 JSON 객체 하나만",
+    "{\"headline\": \"한 줄 요약\", \"keywords\": [\"키워드1\", \"키워드2\", \"키워드3\"]}",
+    "- headline: 40자 이내 한 문장",
+    "- keywords: 2~8자 키워드 3~5개",
+    "- 이 요청에는 summary, paragraphs, points 키를 쓰지 않습니다. 키는 headline과 keywords 두 개뿐입니다.",
+  ].join("\n");
 }
 export const COVER_PROMPT = coverPrompt("person");
 
+/** 보이는 답의 상한(토큰). 한국어는 토큰이 많이 들어 넉넉히 잡고, 잘리면 늘려서 다시 요청 */
 export const maxTokensFor = (def: ItemDef | "cover", len: ReportLength, people = 1) => {
-  if (def === "cover") return 400;
-  const base = def.shape === "months" ? 3000 : len === "brief" ? 1200 : 2600;
-  return Math.round(base * (1 + 0.6 * (Math.max(1, people) - 1)));
+  if (def === "cover") return 1024;
+  const base = def.shape === "months" ? 4500 : len === "brief" ? 1800 : 3600;
+  return Math.round(base * (1 + 0.7 * (Math.max(1, people) - 1)));
 };
 
 // ---------------- 응답 검사 ----------------
@@ -366,38 +412,102 @@ export interface MonthsSection { kind: "months"; summary: string; months: { mont
 export interface CoverSection { kind: "cover"; headline: string; keywords: string[] }
 export type Section = TextSection | MonthsSection | CoverSection;
 
-/** 응답 문자열에서 JSON 객체를 꺼냄 (앞뒤 문장이나 ``` 코드 블록이 섞여도 허용) */
+/** 문자열 값 안의 날 줄바꿈·탭을 이스케이프 (JSON.parse가 거부하는 흔한 실수) */
+function escapeControlsInStrings(t: string): string {
+  let out = "", inStr = false, esc = false;
+  for (const ch of t) {
+    if (inStr) {
+      if (esc) { esc = false; out += ch; continue; }
+      if (ch === "\\") { esc = true; out += ch; continue; }
+      if (ch === "\"") { inStr = false; out += ch; continue; }
+      if (ch === "\n") { out += "\\n"; continue; }
+      if (ch === "\r") continue;
+      if (ch === "\t") { out += " "; continue; }
+      out += ch;
+    } else {
+      if (ch === "\"") inStr = true;
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** 처음 나오는 '{'부터 짝이 맞는 '}'까지 (문자열 안의 괄호는 무시) */
+function balancedObject(t: string): string | null {
+  const s = t.indexOf("{");
+  if (s < 0) return null;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = s; i < t.length; i++) {
+    const ch = t[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === "\"") inStr = false;
+    } else if (ch === "\"") inStr = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return t.slice(s, i + 1);
+  }
+  return null;
+}
+
+/** 응답 문자열에서 JSON 객체를 꺼냄: 코드 블록·앞뒤 설명·날 줄바꿈·끝 쉼표를 너그럽게 처리 */
 export function extractJson(text: string): unknown {
-  const s = text.indexOf("{"), e = text.lastIndexOf("}");
-  if (s < 0 || e <= s) throw new Error("응답에 JSON이 없습니다");
-  return JSON.parse(text.slice(s, e + 1));
+  const t = text.replace(/^\uFEFF/, "").replace(/```(?:json)?/gi, "").trim();
+  const candidates = [t, balancedObject(t), (() => { const s = t.indexOf("{"), e = t.lastIndexOf("}"); return s >= 0 && e > s ? t.slice(s, e + 1) : null; })()]
+    .filter((x): x is string => !!x);
+  let firstErr: unknown = null;
+  for (const c of candidates) {
+    for (const v of [c, escapeControlsInStrings(c).replace(/,\s*([}\]])/g, "$1")]) {
+      try {
+        const o = JSON.parse(v);
+        if (o && typeof o === "object" && !Array.isArray(o)) return o;
+      } catch (e) { firstErr ??= e; }
+    }
+  }
+  if (!candidates.length) throw new Error("응답에 JSON이 없습니다");
+  throw new Error(`JSON을 읽을 수 없습니다 (${(firstErr as Error)?.message ?? "형식 오류"})`);
 }
 
 const str = (v: unknown, max = 4000): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
-const strList = (v: unknown, maxItems: number): string[] =>
-  Array.isArray(v) ? v.map((x) => str(x, 2000)).filter((x): x is string => !!x).slice(0, maxItems) : [];
+const strList = (v: unknown, maxItems: number): string[] => {
+  if (typeof v === "string") v = v.split(/\n+/);
+  return Array.isArray(v)
+    ? v.map((x) => str(typeof x === "object" && x ? (x as Record<string, unknown>).text ?? Object.values(x as object)[0] : x, 2000))
+      .filter((x): x is string => !!x).map((x) => x.replace(/^[-•·*]\s*/, "")).slice(0, maxItems)
+    : [];
+};
+/** 같은 뜻의 다른 키 이름도 받아 줌 (모델이 키 이름을 살짝 바꾸는 경우) */
+const pick = (o: Record<string, unknown>, keys: string[]) => { for (const k of keys) if (o[k] !== undefined && o[k] !== null) return o[k]; return undefined; };
+const firstSentence = (p: string) => (p.match(/^.+?[.!?。요다](?=\s|$)/)?.[0] ?? p).slice(0, 120);
 
-export function parseSection(text: string, shape: "text" | "months" | "cover"): Section {
-  const o = extractJson(text) as Record<string, unknown>;
-  if (!o || typeof o !== "object") throw new Error("JSON 객체가 아닙니다");
+export function parseSection(text: string, shape: Shape): Section {
+  let o = extractJson(text) as Record<string, unknown>;
+  // {"result": {...}} 처럼 한 겹 감싼 경우
+  const keys = Object.keys(o);
+  if (keys.length === 1 && o[keys[0]] && typeof o[keys[0]] === "object" && !Array.isArray(o[keys[0]])) o = o[keys[0]] as Record<string, unknown>;
+
   if (shape === "cover") {
-    const headline = str(o.headline, 120);
+    const headline = str(pick(o, ["headline", "title", "summary", "요약", "한줄요약"]), 120);
     if (!headline) throw new Error("headline이 없습니다");
-    return { kind: "cover", headline, keywords: strList(o.keywords, 6) };
+    return { kind: "cover", headline, keywords: strList(pick(o, ["keywords", "tags", "keyword", "points", "키워드"]), 6) };
   }
-  const summary = str(o.summary, 400);
-  if (!summary) throw new Error("summary가 없습니다");
-  const points = strList(o.points, 5);
+  const points = strList(pick(o, ["points", "keyPoints", "key_points", "핵심"]), 5);
   if (shape === "months") {
-    const months = Array.isArray(o.months)
-      ? o.months.map((m) => ({ month: str((m as Record<string, unknown>)?.month, 20), text: str((m as Record<string, unknown>)?.text, 900) }))
-        .filter((m): m is { month: string; text: string } => !!m.month && !!m.text).slice(0, 12)
+    let raw = pick(o, ["months", "monthly", "월별"]);
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) raw = Object.entries(raw).map(([month, t]) => ({ month, text: t }));
+    const months = Array.isArray(raw)
+      ? raw.map((m) => {
+        const r = (m ?? {}) as Record<string, unknown>;
+        return { month: str(pick(r, ["month", "name", "월"]), 20), text: str(pick(r, ["text", "content", "description", "내용"]), 900) };
+      }).filter((m): m is { month: string; text: string } => !!m.month && !!m.text).slice(0, 12)
       : [];
-    if (months.length < 6) throw new Error("months가 부족합니다");
+    if (months.length < 6) throw new Error(`months가 부족합니다 (${months.length}개)`);
+    const summary = str(pick(o, ["summary", "요약"]), 400) ?? firstSentence(months[0].text);
     return { kind: "months", summary, months, points };
   }
-  const paragraphs = strList(o.paragraphs, 10);
+  const paragraphs = strList(pick(o, ["paragraphs", "body", "content", "text", "문단", "본문"]), 10);
   if (!paragraphs.length) throw new Error("paragraphs가 없습니다");
+  const summary = str(pick(o, ["summary", "요약"]), 400) ?? firstSentence(paragraphs[0]);
   return { kind: "text", summary, paragraphs, points };
 }
 
