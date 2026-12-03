@@ -486,6 +486,17 @@ fieldset.field legend { margin-bottom: 4px; }
 .frow .hs.mini .luck .tile .k { display: none; }
 .frow .hs.mini .luck .tg { font-size: 9.5px; letter-spacing: -0.2px; }
 .frow .hs.mini .luck .sub { font-size: 9.5px; }
+/* 원국 글자 칸과 대운·세운·월운 글자 칸을 같은 높이에: 모두 아래쪽 정렬 + 같은 줄 높이·글자 칸 크기.
+   운 항목은 글자 아래에 '지지 십성 + 연도' 두 줄, 원국은 '지지 십성' 한 줄이라 원국 아래 여백(18px)으로 연도 줄만큼 올려 맞춤 */
+.fperson .np-row { margin-top: auto; }
+.frow .np { padding-bottom: 18px; }
+.frow .np .tg, .frow .hs.mini .luck .tg { line-height: 13px; }
+.frow .np .tile, .frow .hs.mini .luck .tile { width: 32px; height: 32px; }
+.frow .np .tile .h, .frow .hs.mini .luck .tile .h { font-size: 19px; }
+.frow .hs.mini { align-items: flex-end; padding-bottom: 0; scrollbar-width: none; }
+.frow .hs.mini::-webkit-scrollbar { display: none; } /* 스크롤바 높이만큼 어긋나지 않도록 숨김 (밀기·끌기·휠로 이동) */
+.frow .hs.mini .luck { gap: 1px; padding-bottom: 3px; }
+.frow .hs.mini .luck .sub { line-height: 12px; }
 .fempty { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-size: 14px; }
 
 /* 사람 선택 시트 */
@@ -508,6 +519,10 @@ fieldset.field legend { margin-bottom: 4px; }
 /* 높이가 낮은 화면: 2인 화면 간격 줄임 */
 @media (min-width: 1000px) and (max-height: 830px) {
   .multi { gap: 8px; }
+  .fperson { gap: 4px; }
+  .frow { padding-top: 6px; padding-bottom: 6px; }
+  .fhead-row .chg.icon, .fhead-row .custom-btn { height: 34px; }
+  .fhead-row .chg.icon { width: 34px; }
 }
 @media (min-width: 1000px) and (max-height: 760px) {
   .hs.mini .luck .tile .k { display: none; }
@@ -517,12 +532,12 @@ fieldset.field legend { margin-bottom: 4px; }
   .phead .chg, .phead .custom-btn { height: 36px; }
   .pstrip .sh { min-height: 20px; }
   .frow { min-height: 0; padding: 4px 10px; }
-  .fperson { gap: 3px; }
-  .frow .np .tile { width: 30px; height: 30px; }
-  .frow .np .tile .h { font-size: 18px; }
-  .frow .hs.mini .luck { padding: 3px 1px 2px; gap: 1px; }
-  .frow .hs.mini .luck .tile { width: 26px; height: 26px; }
-  .frow .hs.mini .luck .tile .h { font-size: 16px; }
+  .fperson { gap: 2px; }
+  .fhead-row .chg.icon, .fhead-row .custom-btn { height: 32px; }
+  .fhead-row .chg.icon { width: 32px; }
+  .frow .np .tile, .frow .hs.mini .luck .tile { width: 28px; height: 28px; }
+  .frow .np .tile .h, .frow .hs.mini .luck .tile .h { font-size: 17px; }
+  .frow .hs.mini .luck { padding: 3px 1px 3px; gap: 1px; }
 }
 /* 좁은 화면(세로 모드 등) */
 @media (max-width: 900px) {
