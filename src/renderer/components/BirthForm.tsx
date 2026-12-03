@@ -17,17 +17,34 @@ const digits = (v: string) => v.replace(/\D/g, "");
 
 export function BirthForm({ form, onChange, onSubmit, history, onPickHistory, onDeleteHistory }: Props) {
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState(false);   // 직접 타이핑한 경우에만 이름으로 거름
   const [active, setActive] = useState(-1);
+  // 이름 칸을 누르면 칸을 비우고(현재 이름은 흐린 안내 글씨) 바로 새 이름을 입력.
+  // 아무것도 입력하지 않고 나가거나 모두 지우면 원래 이름이 유지됨
+  const [draft, setDraft] = useState<string | null>(null); // null = 편집 중 아님
+  const orig = useRef("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const blurTimer = useRef<number>();
 
   const list = useMemo(() => {
-    const q = typed ? form.name.trim() : "";
+    const q = (draft ?? "").trim(); // 직접 타이핑한 경우에만 이름으로 거름
     return history.filter((h) => !q || h.name.includes(q));
-  }, [history, form.name, typed]);
+  }, [history, draft]);
 
   const close = () => { setOpen(false); setActive(-1); };
-  const pick = (h: HistoryEntry) => { onPickHistory(h); close(); setTyped(false); };
+  const pick = (h: HistoryEntry) => { onPickHistory(h); close(); setDraft(null); inputRef.current?.blur(); };
+
+  const startEdit = () => {
+    window.clearTimeout(blurTimer.current);
+    if (draft === null) { orig.current = form.name; setDraft(""); }
+    setOpen(true);
+  };
+  const typeName = (v: string) => {
+    setDraft(v);
+    onChange({ name: v.trim() ? v : orig.current }); // 모두 지우면 원래 이름
+    setOpen(true);
+    setActive(-1);
+  };
+  const endEdit = () => { setDraft(null); close(); };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(list.length - 1, a + 1)); }
@@ -36,7 +53,7 @@ export function BirthForm({ form, onChange, onSubmit, history, onPickHistory, on
     else if (e.key === "Escape") close();
   };
 
-  const submit = (e: FormEvent) => { e.preventDefault(); close(); onSubmit(); };
+  const submit = (e: FormEvent) => { e.preventDefault(); endEdit(); inputRef.current?.blur(); onSubmit(); };
   const lunar = form.calendar === "LUNAR";
   const [hh = "", mm = ""] = form.time.split(":");
 
@@ -46,12 +63,14 @@ export function BirthForm({ form, onChange, onSubmit, history, onPickHistory, on
         <label className="label" htmlFor="f-name">이름</label>
         <div className="name-wrap">
           <input
+            ref={inputRef}
             id="f-name" className="input name-input" style={{ borderColor: open ? "var(--nav)" : undefined }}
             type="text" autoComplete="off" role="combobox" aria-expanded={open} aria-controls="hist-list" aria-autocomplete="list"
-            value={form.name}
-            onChange={(e) => { onChange({ name: e.target.value }); setTyped(true); setOpen(true); setActive(-1); }}
-            onFocus={() => { window.clearTimeout(blurTimer.current); setOpen(true); setTyped(false); }}
-            onBlur={() => { blurTimer.current = window.setTimeout(close, 150); }}
+            value={draft ?? form.name}
+            placeholder={draft !== null ? orig.current || "이름 입력" : "이름 입력"}
+            onChange={(e) => typeName(e.target.value)}
+            onFocus={startEdit}
+            onBlur={() => { blurTimer.current = window.setTimeout(endEdit, 150); }}
             onKeyDown={onKey}
           />
           <IconClock />
