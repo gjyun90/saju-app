@@ -82,6 +82,7 @@ fieldset.field legend { margin-bottom: 4px; }
 /* 조회 이력 팝오버 */
 .name-wrap { position: relative; }
 .name-input { width: 140px; padding-right: 36px; }
+.name-input::placeholder { color: #B5AC9C; }
 .name-wrap svg { position: absolute; right: 12px; top: 13px; pointer-events: none; }
 .hist { position: absolute; left: 0; top: 74px; width: 400px; max-width: calc(100vw - 120px); background: #fff; border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: 0 12px 32px rgba(22,35,63,.18); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .hist-head { display: flex; justify-content: space-between; padding: 4px 8px 6px; font-size: 13px; }
