@@ -225,3 +225,36 @@ describe("조회 이력 백업 파일", () => {
     expect(r.skipped).toBe(2);
   });
 });
+
+describe("상세 표시 (지장간 · 12운성 · 신살)", () => {
+  const r = validateForm(FORM_A);
+  if (!r.ok) throw new Error("샘플 입력 오류");
+  const a = analyze("샘플A", r.birth);
+  const v = natalView(a.chart);
+  it("원국: 시·일·월·연 순서로 상세가 붙음", () => {
+    const [hour, day, month, year] = v.columns.map((c) => c.detail!);
+    expect(hour.hidden.map((h) => h.hanja).join("")).toBe("乙癸戊");
+    expect(hour.hidden.filter((h) => h.main).map((h) => h.hanja)).toEqual(["戊"]);
+    expect(day.stage).toBe(day.selfStage); // 일주는 일간 기준 = 자좌
+    expect(v.columns.map((c) => c.detail!.stage)).toEqual(["양", "절", "절", "태"]);
+    expect(hour.sinsal).toContain("괴강살");
+    expect(year.sinsal).toEqual(expect.arrayContaining(["도화살", "현침살"]));
+    expect(month.sinsal12).toHaveLength(3);
+  });
+  it("대운·세운·월운 항목에도 상세가 있고, 기준은 원국", () => {
+    const now = kst(2026, 12, 3);
+    const items = [...daeunItems(a, now, "KOREAN"), ...seunItems(a, 4, now, "KOREAN"), ...wolunItems(a, 2026, now)];
+    for (const it of items) {
+      expect(it.detail.hidden.length).toBeGreaterThan(0);
+      expect(it.detail.sinsal12.every((x) => x.endsWith("살"))).toBe(true);
+    }
+  });
+  it("시간 모름: 시주 상세 없음, 12신살 시지 기준은 '–'", () => {
+    const r2 = validateForm({ ...FORM_A, time: "", timeUnknown: true });
+    if (!r2.ok) throw new Error("샘플 입력 오류");
+    const a2 = analyze("샘플A", r2.birth);
+    const v2 = natalView(a2.chart);
+    expect(v2.columns[0].detail).toBeNull();
+    expect(v2.columns[1].detail!.sinsal12[2]).toBe("–");
+  });
+});

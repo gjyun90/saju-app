@@ -4,6 +4,7 @@ import { IconInfo } from "./components/Icons";
 import { ImagePreview } from "./components/ImagePreview";
 import { LuckStrip } from "./components/LuckStrip";
 import { NatalCard } from "./components/NatalCard";
+import { Modal } from "./components/Modal";
 import { MultiPage } from "./components/MultiPage";
 import { NavRail, type Page } from "./components/NavRail";
 import { ReportDialog } from "./components/ReportDialog";
@@ -32,6 +33,10 @@ const AGE_KEY = "saju.ageMode";
 const loadAgeMode = (): AgeMode => { try { return localStorage.getItem(AGE_KEY) === "INTERNATIONAL" ? "INTERNATIONAL" : "KOREAN"; } catch { return "KOREAN"; } };
 const saveAgeMode = (v: AgeMode) => { try { localStorage.setItem(AGE_KEY, v); } catch { /* 무시 */ } };
 
+const DETAIL_KEY = "saju.detail";
+const loadDetail = () => { try { return localStorage.getItem(DETAIL_KEY) !== "0"; } catch { return true; } };
+const saveDetail = (v: boolean) => { try { localStorage.setItem(DETAIL_KEY, v ? "1" : "0"); } catch { /* 무시 */ } };
+
 const dateStamp = () => {
   const d = new Date();
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -47,6 +52,8 @@ export function App() {
   const [toast, setToast] = useState<Toast>(null);
   const [reading, setReading] = useState(loadReading);
   const [ageMode, setAgeMode] = useState<AgeMode>(loadAgeMode);
+  const [detail, setDetail] = useState(loadDetail); // 1인 화면: 기본 / 상세(지장간·12운성·신살)
+  const [mapOpen, setMapOpen] = useState(false);
   const ageModeRef = useRef(ageMode);
   ageModeRef.current = ageMode;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -189,6 +196,7 @@ export function App() {
   };
 
   const onReadingChange = (v: boolean) => { setReading(v); saveReading(v); };
+  const onDetailChange = (v: boolean) => { setDetail(v); saveDetail(v); };
   const onAgeModeChange = (v: AgeMode) => {
     setAgeMode(v);
     saveAgeMode(v);
@@ -241,26 +249,26 @@ export function App() {
           onPickHistory={onPickHistory}
           onDeleteHistory={onDeleteHistory}
         />
-        <div className="body">
+        <div className={`body${detail ? " detail" : ""}`}>
           <div className="col-left">
-            <NatalCard view={natal} reading={reading} />
-            <TenGodMap groups={groups} dayMaster={dm ? { hanja: dm.hanja, hangul: dm.hangul, element: dm.element } : null} />
+            <NatalCard view={natal} reading={reading} detail={detail} onDetailChange={onDetailChange} onOpenMap={() => setMapOpen(true)} />
+            {!detail && <TenGodMap groups={groups} dayMaster={dm ? { hanja: dm.hanja, hangul: dm.hangul, element: dm.element } : null} />}
           </div>
           <div className="col-right">
             <LuckStrip
               title="대운"
               sub={analysis ? `10년 단위 · ${analysis.luck.direction === "FORWARD" ? "순행" : "역행"} · 대운수 ${analysis.luck.daeunNumber} · ${ageMode === "KOREAN" ? "전통나이" : "만 나이"}` : ""}
-              items={daeun} selectedKey={sel?.daeun ?? null} onSelect={selectDaeun} reading={reading}
+              items={daeun} selectedKey={sel?.daeun ?? null} onSelect={selectDaeun} reading={reading} detail={detail}
             />
             <LuckStrip
               title="세운"
               sub={cycle && seun ? `${ganzhiHanja(cycle.pillar.ganzhi)} 대운 ${seun[0].key}–${seun[seun.length - 1].key}` : ""}
-              items={seun} selectedKey={sel?.year ?? null} onSelect={selectYear} reading={reading}
+              items={seun} selectedKey={sel?.year ?? null} onSelect={selectYear} reading={reading} detail={detail}
             />
             <LuckStrip
               title="월운"
               sub={sel ? `${sel.year}년 ${yearGz} · 절입 기준` : ""}
-              items={wolun} selectedKey={sel?.month ?? null} onSelect={selectMonth} reading={reading}
+              items={wolun} selectedKey={sel?.month ?? null} onSelect={selectMonth} reading={reading} detail={detail}
             />
           </div>
         </div>
@@ -269,6 +277,13 @@ export function App() {
 
       {toast && (
         <div role="status" data-no-capture className={`toast${toast.kind === "error" ? " error" : ""}`}><IconInfo />{toast.text}</div>
+      )}
+      {mapOpen && detail && page === "single" && (
+        <Modal title="십성 관계 지도" onClose={() => setMapOpen(false)}>
+          <div className="map-modal">
+            <TenGodMap groups={groups} dayMaster={dm ? { hanja: dm.hanja, hangul: dm.hangul, element: dm.element } : null} />
+          </div>
+        </Modal>
       )}
       {settingsOpen && (
         <SettingsDialog

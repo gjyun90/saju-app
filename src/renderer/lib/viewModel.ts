@@ -1,7 +1,7 @@
 // 엔진 결과 → 화면 데이터 변환 (React와 무관한 순수 함수, 단위 테스트 대상)
 import {
   BRANCHES, STEMS, TEN_GOD_GROUP_HANGUL, TEN_GOD_HANGUL, TWELVE_STAGE_HANGUL, TenGodGroup,
-  computeChart, computeLuck, ganzhiStem, ipchun, seunFor, wolunFor,
+  computeChart, computeLuck, ganzhiStem, ipchun, pillarSinsal, seunFor, twelveSinsal, twelveStage, wolunFor,
   type BirthInput, type LuckTimeline, type NatalChart, type Pillar, type PeriodPillar,
 } from "../../engine";
 import type { HistoryInput } from "./history";
@@ -108,6 +108,37 @@ export function pillarView(p: Pillar): PillarView {
   };
 }
 
+// ---------------- 상세 (지장간 · 12운성 · 신살) ----------------
+export interface HiddenCell {
+  hanja: string;
+  element: number;
+  main: boolean; // 정기
+}
+
+export interface PillarDetail {
+  hidden: HiddenCell[];       // 여기 → 중기 → 정기
+  stage: string;              // 12운성 (일간 기준)
+  selfStage: string;          // 12운성 (그 기둥 천간 기준, 자좌)
+  sinsal12: [string, string, string]; // 12신살: 년지 · 일지 · 시지 기준 (시간 모름이면 시지 기준은 "–")
+  sinsal: string[];           // 귀인·살 (원국에서만 표시)
+}
+
+/** 한 기둥의 상세. 기준(일간·년지·일지·시지)은 항상 원국에서 가져옴 */
+export function pillarDetail(chart: NatalChart, p: Pillar): PillarDetail {
+  const base = (pos: "YEAR" | "DAY" | "HOUR") => chart.pillars.find((x) => x.ref.position === pos)?.branch;
+  const yb = base("YEAR")!, db = base("DAY")!, hb = base("HOUR");
+  return {
+    hidden: p.hidden.map((h) => ({ hanja: STEMS[h.stem].hanja, element: STEMS[h.stem].element, main: h.role === "JEONGGI" })),
+    stage: TWELVE_STAGE_HANGUL[twelveStage(chart.dayMaster, p.branch)],
+    selfStage: TWELVE_STAGE_HANGUL[twelveStage(p.stem, p.branch)],
+    sinsal12: [twelveSinsal(yb, p.branch), twelveSinsal(db, p.branch), hb === undefined ? "–" : twelveSinsal(hb, p.branch)],
+    sinsal: pillarSinsal(chart.dayMaster, p.stem, p.branch, yb, db),
+  };
+}
+
+/** 귀인 계열(귀인·협록)인지: 칩 색 구분용 */
+export const isGuin = (name: string) => /귀인|협록/.test(name);
+
 const POS_LABEL = { HOUR: "시주", DAY: "일주", MONTH: "월주", YEAR: "연주" } as const;
 
 /** 오행 없음(-1): 시간을 모를 때의 빈 칸 */
@@ -115,7 +146,7 @@ const UNKNOWN_CELL: CharCell = { hanja: "?", hangul: "", element: -1 };
 const UNKNOWN_PILLAR: PillarView = { stem: UNKNOWN_CELL, branch: UNKNOWN_CELL, stemLabel: "-", branchLabel: "-" };
 
 export interface NatalView {
-  columns: (PillarView & { label: string; isDay: boolean; unknown: boolean })[]; // 시·일·월·연 순서 (시 모름이면 시주는 unknown)
+  columns: (PillarView & { label: string; isDay: boolean; unknown: boolean; detail: PillarDetail | null })[]; // 시·일·월·연 순서 (시 모름이면 시주는 unknown, detail null)
   dayMaster: { hanja: string; hangul: string; element: number; yinYang: string; stage: string };
 }
 
@@ -123,8 +154,8 @@ export function natalView(chart: NatalChart): NatalView {
   const order = ["HOUR", "DAY", "MONTH", "YEAR"] as const;
   const columns = order.map((pos) => {
     const p = chart.pillars.find((x) => x.ref.position === pos);
-    if (!p) return { ...UNKNOWN_PILLAR, label: POS_LABEL[pos], isDay: false, unknown: true }; // 시간 모름 → 빈 시주
-    return { ...pillarView(p), label: POS_LABEL[pos], isDay: pos === "DAY", unknown: false };
+    if (!p) return { ...UNKNOWN_PILLAR, label: POS_LABEL[pos], isDay: false, unknown: true, detail: null }; // 시간 모름 → 빈 시주
+    return { ...pillarView(p), label: POS_LABEL[pos], isDay: pos === "DAY", unknown: false, detail: pillarDetail(chart, p) };
   });
   const dm = STEMS[chart.dayMaster];
   const dayPillar = chart.pillars.find((p) => p.ref.position === "DAY")!;
@@ -180,6 +211,7 @@ export interface LuckItem {
   sub: string;
   current: boolean;
   pillar: PillarView;
+  detail: PillarDetail;
 }
 
 const tgShort = (v: PillarView) => `${v.stemLabel}·${v.branchLabel}`;
@@ -234,6 +266,7 @@ export function daeunItems(a: Analysis, now: number, mode: AgeMode): LuckItem[] 
     sub: `${daeunStartYear(a, i, mode)}~`,
     current: i === cur,
     pillar: pillarView(c.pillar),
+    detail: pillarDetail(a.chart, c.pillar),
   }));
 }
 
@@ -248,6 +281,7 @@ export function seunItems(a: Analysis, daeunIndex: number, now: number, mode: Ag
       sub: y === curYear ? `올해 · ${age}` : age,
       current: y === curYear,
       pillar: pillarView(s.pillar),
+      detail: pillarDetail(a.chart, s.pillar),
     };
   });
 }
@@ -264,6 +298,7 @@ export function wolunItems(a: Analysis, year: number, now: number): LuckItem[] {
       sub: current ? "이번 달" : `${JIE_NAME[w.pillar.branch]} ${s.m}.${s.d}`,
       current,
       pillar: pillarView(w.pillar),
+      detail: pillarDetail(a.chart, w.pillar),
     };
   });
 }

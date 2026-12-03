@@ -9,3 +9,4 @@ export { computeLuck, daeunAt, seunFor, wolunFor, layeredAt } from "./luck";
 export { findRelations, relationsInvolving, describeRelation, chartPillars, stemPairRelation, branchPairRelations, type StemPairType, type BranchPairType } from "./relations";
 export { compatChips, type CompatChip, type CompatTone } from "./compat";
 export { lunarToSolar, ipchun } from "./calendar";
+export { TWELVE_SINSAL, twelveSinsal, pillarSinsal, type TwelveSinsal } from "./sinsal";

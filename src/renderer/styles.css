@@ -111,7 +111,6 @@ fieldset.field legend { margin-bottom: 4px; }
 .el-4 { background: var(--water); color: #fff; }
 .el-unknown { background: #fff; color: #9C9586; box-shadow: inset 0 0 0 1.5px #CFC5B3; }
 .el-unknown .h { font-family: var(--sans); font-weight: 700; }
-.natal-col.unknown .tg { color: var(--muted); }
 .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tile .h { font-family: var(--serif); font-weight: 900; line-height: 1; }
 .tile .k { line-height: 1; }
@@ -120,16 +119,55 @@ fieldset.field legend { margin-bottom: 4px; }
 
 /* ---------- 원국 ---------- */
 .natal { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-.natal-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.natal-col { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-bottom: 6px; border-radius: 10px; }
-.natal-col.day { background: #F7EEDB; }
-.natal-col .head { width: 100%; height: 24px; margin-bottom: 3px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 9px 9px 0 0; background: #E9E2D4; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.natal.detail { flex: 1 1 auto; padding: 7px 10px 8px; gap: 5px; }
+.natal-head { display: flex; align-items: center; gap: 8px; }
+.seg.small { margin-left: auto; padding: 3px; }
+.seg.small button { height: 32px; padding: 0 12px; font-size: 13px; }
+.ntable { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); column-gap: 6px; }
+.ntable .ng { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 10.5px; font-weight: 700; line-height: 1.2; color: #8A8274; }
+.ntable .ng span { font-weight: 400; }
+.ntable .nh { height: 24px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 9px 9px 0 0; background: #E9E2D4; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.ntable .nh.day { background: #E9D8B4; }
+.ntable .nc { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ntable .nc.day { background: #F7EEDB; }
+.ntable .tg { font-size: 13px; line-height: 1.3; padding: 4px 0 2px; white-space: nowrap; }
+.ntable .tg.bt-pad { padding: 2px 0 6px; }
+.ntable .tg.bt-pad.day { border-radius: 0 0 10px 10px; }
+.ntable .tg.dm { color: #2D4475; font-weight: 700; }
+.ntable .tg.unknown { color: var(--muted); }
+.ntable .tiles { padding: 2px 0; }
+.ntable .tiles .tile { width: 56px; height: 56px; }
+.ntable .tiles .tile + .tile { margin-top: -1px; }
+.ntable .tiles .tile .h { font-size: 32px; }
+.ntable .tiles .tile .k { font-size: 10px; margin-top: 2px; }
+.ntable .line { border-top: 1px solid var(--line); }
+.ntable .ng.line { padding: 4px 0; }
+.ntable .hid { flex-direction: row; align-items: baseline; padding: 5px 0; }
+.ntable .stage { padding: 4px 0; line-height: 1.25; }
+.ntable .stage b { font-size: 14px; }
+.ntable .stage small { font-size: 11px; color: #8A8274; }
+.ntable .s12 { padding: 4px 0; font-size: 12.5px; line-height: 1.45; }
+.ntable .gs { justify-content: flex-start; gap: 3px; padding: 5px 0; min-height: 28px; }
+.ntable .none { font-size: 12px; color: #B5AC9C; }
+.ss { display: inline-block; padding: 0 5px; border-radius: 5px; font-size: 11px; line-height: 17px; white-space: nowrap; }
+.ss.g { background: #FBF1DC; color: #7A5410; }
+.ss.s { background: #F6E1E1; color: #8E1F1F; }
+/* 지장간 글자: 여기·중기 작게, 정기 크고 진하게 */
+.hs-chars { display: inline-flex; align-items: baseline; gap: 2px; font-family: var(--serif); }
+.hc { font-size: 13px; font-weight: 600; opacity: .75; line-height: 1; }
+.hc.jg { font-size: 16px; font-weight: 900; opacity: 1; }
+.tx-0 { color: var(--wood); } .tx-1 { color: var(--fire); } .tx-2 { color: #A8741A; } .tx-3 { color: #6B6457; } .tx-4 { color: var(--water); }
 .me { font-size: 10px; color: #fff; background: var(--nav); border-radius: 3px; padding: 0 5px; }
-.natal-col .tile { width: 56px; height: 56px; }
-.natal-col .tile .h { font-size: 32px; }
-.natal-col .tile .k { font-size: 10px; margin-top: 2px; }
-.natal-col .tg { margin-top: 3px; display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 1.35; }
 .natal-foot { display: flex; justify-content: space-around; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+.dm-mini { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.dm-mini b { font-family: var(--serif); color: var(--ink); }
+.natal.detail .ntable .tiles .tile { width: 52px; height: 52px; }
+.natal.detail .ntable .tiles .tile .h { font-size: 29px; }
+.natal.detail .ntable .s12 { line-height: 1.35; }
+.natal-note { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.natal-note .map-open { flex: 0 0 auto; min-height: 40px; padding: 0 12px; font-size: 13px; }
+.map-modal .map { border: 0; padding: 0; background: transparent; }
+.map-modal .map-head h2 { display: none; }
 
 /* ---------- 십성 관계 지도 ---------- */
 .map { flex: 1 1 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -158,6 +196,7 @@ fieldset.field legend { margin-bottom: 4px; }
 .strip-title { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
 .strip-title span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arrows { flex: 0 0 auto; display: flex; gap: 6px; }
+.strip .arrow { width: 38px; height: 38px; border-radius: 19px; }
 .arrow { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line-strong); background: #fff; display: flex; align-items: center; justify-content: center; }
 .hs {
   position: relative; display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden;
@@ -180,6 +219,27 @@ fieldset.field legend { margin-bottom: 4px; }
 .luck .tg { font-size: 12px; margin-top: 1px; white-space: nowrap; }
 .luck .sub { font-size: 11px; white-space: nowrap; color: var(--muted); }
 .luck .sub.cur { color: var(--gold-ink); font-weight: 700; }
+.luck .tg { line-height: 1.25; }
+/* 상세: 한 화면(세로 스크롤 없음)에 3줄이 들어가도록 항목을 작게 */
+.strip.detail { padding: 2px 10px 0; gap: 2px; }
+.strip.detail .strip-head { min-height: 32px; }
+.strip.detail .strip-title h2 { font-size: 16px; }
+.strip.detail .arrow { width: 32px; height: 32px; border-radius: 16px; }
+.strip.detail .hs { gap: 6px; padding: 1px 2px 3px; }
+.strip.detail .luck { flex-basis: 92px; padding: 4px 2px 3px; gap: 0; border-radius: 11px; }
+.strip.detail .luck .top { font-size: 12.5px; margin-bottom: 0; line-height: 16px; }
+.strip.detail .luck .tile { width: 32px; height: 32px; }
+.strip.detail .luck .tile .h { font-size: 19px; }
+.strip.detail .luck .tile .k { font-size: 7.5px; margin-top: 1px; }
+.strip.detail .luck .tg { font-size: 11px; line-height: 14px; margin: 0; }
+.strip.detail .luck .sub { font-size: 10.5px; line-height: 12px; }
+.det { width: 86px; margin-top: 2px; padding-top: 2px; border-top: 1px dashed #D9CFBD; display: flex; flex-direction: column; align-items: center; }
+.det-hs { display: flex; align-items: baseline; gap: 4px; line-height: 15px; }
+.det-hs .hc { font-size: 12px; }
+.det-hs .hc.jg { font-size: 14.5px; }
+.det-hs b { font-size: 11.5px; }
+.det .s12 { font-size: 11px; line-height: 13px; white-space: nowrap; }
+.det .k { color: #8A8274; font-size: 10px; margin-right: 3px; }
 
 /* ---------- 토스트 ---------- */
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 80%; background: var(--nav); color: #fff; border-radius: 12px; padding: 12px 20px; font-size: 15px; box-shadow: 0 8px 24px rgba(22,35,63,.3); display: flex; align-items: center; gap: 10px; z-index: 20; }
@@ -224,8 +284,8 @@ fieldset.field legend { margin-bottom: 4px; }
   .body, .col-left, .col-right { gap: 8px; }
   .form { padding: 5px 12px 7px; }
   .natal { padding: 8px 12px 10px; gap: 6px; }
-  .natal-col .tile { width: 48px; height: 48px; }
-  .natal-col .tile .h { font-size: 27px; }
+  .ntable .tiles .tile { width: 48px; height: 48px; }
+  .ntable .tiles .tile .h { font-size: 27px; }
   .map { padding: 8px 12px; }
   .map-box { zoom: .86; }
   .strip { padding: 3px 12px 1px; }
@@ -240,10 +300,10 @@ fieldset.field legend { margin-bottom: 4px; }
   .form .input, .form .check { height: 40px; }
   .seg button { height: 34px; }
   .primary { height: 44px; }
-  .natal-col .head { height: 22px; margin-bottom: 2px; }
-  .natal-col .tile { width: 42px; height: 42px; }
-  .natal-col .tile .h { font-size: 24px; }
-  .natal-col .tile .k { display: none; }
+  .ntable .nh { height: 22px; }
+  .ntable .tiles .tile { width: 42px; height: 42px; }
+  .ntable .tiles .tile .h { font-size: 24px; }
+  .ntable .tiles .tile .k { display: none; }
   .natal-foot { padding-top: 6px; }
   .map-box { zoom: .74; }
   .strip-head { min-height: 40px; }
@@ -252,6 +312,39 @@ fieldset.field legend { margin-bottom: 4px; }
   .luck .tile { width: 32px; height: 32px; }
   .luck .tile .h { font-size: 19px; }
   .luck .tile .k { display: none; }
+}
+
+/* 상세 표시 + 낮은 화면: 세로 스크롤 없이 들어가도록 더 줄임 */
+@media (min-width: 1000px) and (max-height: 830px) {
+  .natal.detail .ntable .tiles .tile { width: 44px; height: 44px; }
+  .natal.detail .ntable .tiles .tile .h { font-size: 25px; }
+  .natal.detail .ntable .tiles .tile .k { font-size: 9px; }
+  .strip.detail .luck .tile { width: 30px; height: 30px; }
+  .strip.detail .luck .tile .h { font-size: 18px; }
+  .strip.detail .luck .tile .k { display: none; }
+  .strip.detail .luck .top { line-height: 14px; }
+  .det .s12 { line-height: 12px; }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  .natal.detail .ntable .tiles .tile { width: 38px; height: 38px; }
+  .natal.detail .ntable .tiles .tile .h { font-size: 22px; }
+  .natal.detail .ntable .tg { padding: 2px 0 1px; font-size: 12px; }
+  .natal.detail .ntable .tg.bt-pad { padding: 1px 0 3px; }
+  .natal.detail .ntable .s12 { line-height: 1.25; padding: 3px 0; font-size: 12px; }
+  .natal.detail .ntable .stage { padding: 2px 0; }
+  .natal.detail .ntable .hid { padding: 3px 0; }
+  .natal.detail .ntable .gs { padding: 3px 0; gap: 2px; }
+  .natal.detail .ss { line-height: 15px; }
+  .strip.detail .strip-head { min-height: 30px; }
+  .strip.detail .arrow { width: 30px; height: 30px; }
+  .strip.detail .luck { padding: 3px 2px 2px; }
+  .strip.detail .luck .top { line-height: 14px; font-size: 12px; }
+  .strip.detail .luck .tg { line-height: 12px; font-size: 10.5px; }
+  .strip.detail .luck .tile { width: 27px; height: 27px; }
+  .strip.detail .luck .tile .h { font-size: 16px; }
+  .det { margin-top: 1px; padding-top: 1px; }
+  .det-hs { line-height: 13px; }
+  .det .s12 { font-size: 10px; line-height: 11px; }
 }
 
 /* 이미지 캡처 중: 가로 스크롤 위치를 고정해 그대로 찍히도록 */
