@@ -33,10 +33,6 @@ const AGE_KEY = "saju.ageMode";
 const loadAgeMode = (): AgeMode => { try { return localStorage.getItem(AGE_KEY) === "INTERNATIONAL" ? "INTERNATIONAL" : "KOREAN"; } catch { return "KOREAN"; } };
 const saveAgeMode = (v: AgeMode) => { try { localStorage.setItem(AGE_KEY, v); } catch { /* 무시 */ } };
 
-const DETAIL_KEY = "saju.detail";
-const loadDetail = () => { try { return localStorage.getItem(DETAIL_KEY) !== "0"; } catch { return true; } };
-const saveDetail = (v: boolean) => { try { localStorage.setItem(DETAIL_KEY, v ? "1" : "0"); } catch { /* 무시 */ } };
-
 const dateStamp = () => {
   const d = new Date();
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -52,7 +48,6 @@ export function App() {
   const [toast, setToast] = useState<Toast>(null);
   const [reading, setReading] = useState(loadReading);
   const [ageMode, setAgeMode] = useState<AgeMode>(loadAgeMode);
-  const [detail, setDetail] = useState(loadDetail); // 1인 화면: 기본 / 상세(지장간·12운성·신살)
   const [mapOpen, setMapOpen] = useState(false);
   const ageModeRef = useRef(ageMode);
   ageModeRef.current = ageMode;
@@ -131,7 +126,17 @@ export function App() {
     const prefix = page === "pair" ? "궁합" : page === "family" ? "가족" : `사주_${analysis?.name ?? "화면"}`;
     const filename = `${prefix}_${dateStamp()}`;
     if (isDesktop()) {
-      const r = await saveScreenshotDesktop(filename);
+      // 세로 스크롤이 있는 화면(궁합 상세 등)은 보이는 부분만 찍히지 않도록 전체를 이미지로 만들어 넘김
+      let png: Blob | undefined;
+      if (appRef.current && document.documentElement.scrollHeight > window.innerHeight + 2) {
+        if (busy) return;
+        setBusy(true);
+        showToast("화면을 이미지로 만드는 중입니다…");
+        try { png = await captureElement(appRef.current); setToast(null); }
+        catch (e) { showToast(`이미지를 만들지 못했습니다: ${(e as Error).message}`, "error"); return; }
+        finally { setBusy(false); }
+      }
+      const r = await saveScreenshotDesktop(filename, png);
       if (r.status === "saved") showToast("현재 화면을 이미지로 저장했습니다");
       else if (r.status === "error") showToast(`이미지 저장 실패: ${r.message}`, "error");
       return;
@@ -196,7 +201,6 @@ export function App() {
   };
 
   const onReadingChange = (v: boolean) => { setReading(v); saveReading(v); };
-  const onDetailChange = (v: boolean) => { setDetail(v); saveDetail(v); };
   const onAgeModeChange = (v: AgeMode) => {
     setAgeMode(v);
     saveAgeMode(v);
@@ -249,26 +253,25 @@ export function App() {
           onPickHistory={onPickHistory}
           onDeleteHistory={onDeleteHistory}
         />
-        <div className={`body${detail ? " detail" : ""}`}>
+        <div className="body detail">
           <div className="col-left">
-            <NatalCard view={natal} reading={reading} detail={detail} onDetailChange={onDetailChange} onOpenMap={() => setMapOpen(true)} />
-            {!detail && <TenGodMap groups={groups} dayMaster={dm ? { hanja: dm.hanja, hangul: dm.hangul, element: dm.element } : null} />}
+            <NatalCard view={natal} reading={reading} onOpenMap={() => setMapOpen(true)} />
           </div>
           <div className="col-right">
             <LuckStrip
               title="대운"
               sub={analysis ? `10년 단위 · ${analysis.luck.direction === "FORWARD" ? "순행" : "역행"} · 대운수 ${analysis.luck.daeunNumber} · ${ageMode === "KOREAN" ? "전통나이" : "만 나이"}` : ""}
-              items={daeun} selectedKey={sel?.daeun ?? null} onSelect={selectDaeun} reading={reading} detail={detail}
+              items={daeun} selectedKey={sel?.daeun ?? null} onSelect={selectDaeun} reading={reading}
             />
             <LuckStrip
               title="세운"
               sub={cycle && seun ? `${ganzhiHanja(cycle.pillar.ganzhi)} 대운 ${seun[0].key}–${seun[seun.length - 1].key}` : ""}
-              items={seun} selectedKey={sel?.year ?? null} onSelect={selectYear} reading={reading} detail={detail}
+              items={seun} selectedKey={sel?.year ?? null} onSelect={selectYear} reading={reading}
             />
             <LuckStrip
               title="월운"
               sub={sel ? `${sel.year}년 ${yearGz} · 절입 기준` : ""}
-              items={wolun} selectedKey={sel?.month ?? null} onSelect={selectMonth} reading={reading} detail={detail}
+              items={wolun} selectedKey={sel?.month ?? null} onSelect={selectMonth} reading={reading}
             />
           </div>
         </div>
@@ -278,7 +281,7 @@ export function App() {
       {toast && (
         <div role="status" data-no-capture className={`toast${toast.kind === "error" ? " error" : ""}`}><IconInfo />{toast.text}</div>
       )}
-      {mapOpen && detail && page === "single" && (
+      {mapOpen && page === "single" && (
         <Modal title="십성 관계 지도" onClose={() => setMapOpen(false)}>
           <div className="map-modal">
             <TenGodMap groups={groups} dayMaster={dm ? { hanja: dm.hanja, hangul: dm.hangul, element: dm.element } : null} />

@@ -6,7 +6,8 @@ export interface AiRawResponse { status: number; body: string; error?: string }
 
 export interface SajuDesktopApi {
   platform: "electron";
-  saveScreenshot(suggestedName: string): Promise<{ saved: boolean; path?: string; error?: string }>;
+  /** png를 넘기면 그 이미지를 저장(세로로 긴 화면), 없으면 현재 창을 캡처 */
+  saveScreenshot(suggestedName: string, png?: Uint8Array): Promise<{ saved: boolean; path?: string; error?: string }>;
   aiKeyInfo(provider: string): Promise<AiKeyInfo>;
   aiSetKey(provider: string, key: string | null): Promise<AiKeyInfo>;
   aiRequest(id: string, provider: string, model: string, body: unknown): Promise<AiRawResponse>;
@@ -17,7 +18,7 @@ export interface SajuDesktopApi {
 
 const api: SajuDesktopApi = {
   platform: "electron",
-  saveScreenshot: (suggestedName) => ipcRenderer.invoke("capture:save", suggestedName),
+  saveScreenshot: (suggestedName, png) => ipcRenderer.invoke("capture:save", suggestedName, png),
   aiKeyInfo: (provider) => ipcRenderer.invoke("ai:keyInfo", provider),
   aiSetKey: (provider, key) => ipcRenderer.invoke("ai:setKey", provider, key),
   aiRequest: (id, provider, model, body) => ipcRenderer.invoke("ai:request", id, provider, model, body),

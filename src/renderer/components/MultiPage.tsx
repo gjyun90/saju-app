@@ -13,6 +13,7 @@ import { CharTile } from "./CharTile";
 import { IconClock, IconNext, IconPrev } from "./Icons";
 import type { Subject } from "../lib/report";
 import { MiniStrip } from "./MiniStrip";
+import { NatalTable } from "./NatalTable";
 import { PersonSheet } from "./PersonSheet";
 
 interface Props {
@@ -132,11 +133,11 @@ export function MultiPage({ kind, history, fallbackFirst, reading, ageMode, onSa
       seunSub: `${ganzhiHanja(cycle.pillar.ganzhi)} 대운 ${seun[0].key}–${seun[seun.length - 1].key}`,
       wolunSub: `${sel.year}년 ${ganzhiHanja((((sel.year - 4) % 60) + 60) % 60)}`,
       daeun: <MiniStrip label="대운" items={daeunItems(a, now, ageMode)} selectedKey={sel.daeun} reading={reading}
-        onSelect={(k) => setSel(pickDaeun(a, k, year, now, ageMode))} />,
+        onSelect={(k) => setSel(pickDaeun(a, k, year, now, ageMode))} detail={kind === "pair"} />,
       seun: <MiniStrip label="세운" items={seun} selectedKey={seun.some((s) => s.key === sel.year) ? sel.year : null} reading={reading}
-        onSelect={(y) => setSel(pickYear(a, sel, y, now))} />,
+        onSelect={(y) => setSel(pickYear(a, sel, y, now))} detail={kind === "pair"} />,
       wolun: <MiniStrip label="월운" items={wolunItems(a, sel.year, now)} selectedKey={sel.month} reading={reading}
-        onSelect={(m) => setSel({ ...sel, month: m })} />,
+        onSelect={(m) => setSel({ ...sel, month: m })} detail={kind === "pair"} />,
     };
   }
   type PV = NonNullable<ReturnType<typeof personView>>;
@@ -150,9 +151,10 @@ export function MultiPage({ kind, history, fallbackFirst, reading, ageMode, onSa
       {p.natal.columns.map((c) => (
         <div key={c.label} className={`np${c.isDay ? " day" : ""}`}>
           <div className="lb">{c.label}</div>
+          <div className="tg">{c.stemLabel}</div>
           <CharTile cell={c.stem} pos="top" reading={reading} />
           <CharTile cell={c.branch} pos="bottom" reading={reading} />
-          <div className="tg"><span>{c.stemLabel}</span><span>{c.branchLabel}</span></div>
+          <div className="tg">{c.branchLabel}</div>
         </div>
       ))}
     </div>
@@ -177,45 +179,52 @@ export function MultiPage({ kind, history, fallbackFirst, reading, ageMode, onSa
       </header>
 
       {kind === "pair" ? (
+        // 2열 × 4행 격자: 같은 행(원국·대운·세운·월운)은 좌우 카드 높이가 같음 (큰 쪽에 맞추고, 작은 쪽은 아래가 빈칸)
         <div className="pair-grid">
-          {people.slice(0, 2).map((p, i) => (
-            <section key={i} className="pcol" aria-label={p ? p.h.name : `${SLOTS[i].slot} 자리`}>
-              {!p ? (
-                <div className="card empty-slot">
+          {[0, 1].map((i) => {
+            const p = people[i];
+            return !p ? (
+              <div key={`n${i}`} className="card empty-slot" style={{ gridColumn: i + 1, gridRow: 1 }}>
+                {badge(i)}
+                <span className="muted">{slots[i] ? "저장된 정보로 사주를 계산할 수 없습니다" : `${SLOTS[i].side} 사람을 선택하세요`}</span>
+                <button type="button" className="primary" style={{ marginLeft: 0 }} onClick={() => setSheet(i)}><IconClock />사람 선택</button>
+              </div>
+            ) : (
+              <section key={`n${i}`} className="card pcard" aria-label={`${p.h.name} 사주 원국`} style={{ gridColumn: i + 1, gridRow: 1 }}>
+                <div className="phead">
                   {badge(i)}
-                  <span className="muted">{slots[i] ? "저장된 정보로 사주를 계산할 수 없습니다" : `${SLOTS[i].side} 사람을 선택하세요`}</span>
-                  <button type="button" className="primary" style={{ marginLeft: 0 }} onClick={() => setSheet(i)}><IconClock />사람 선택</button>
+                  <div className="pname"><b>{p.h.name}</b><span>{personMeta(p.h)}</span></div>
+                  {resetBtn(p)}
+                  <button type="button" className="chg" onClick={() => setSheet(i)}><IconClock />이력 · 변경</button>
                 </div>
-              ) : (
-                <>
-                  <div className="card pcard">
-                    <div className="phead">
-                      {badge(i)}
-                      <div className="pname"><b>{p.h.name}</b><span>{personMeta(p.h)}</span></div>
-                      {resetBtn(p)}
-                      <button type="button" className="chg" onClick={() => setSheet(i)}><IconClock />이력 · 변경</button>
-                    </div>
-                    <div className="pbody">
-                      {natalMini(p)}
-                      <div className="pels">
-                        <div className="pdm">일간 <b>{p.dmText}</b> <span className="muted">· {p.natal.dayMaster.yinYang} · {p.daeunSub}</span></div>
-                        {elementCounts(p.a).map((n, e, all) => (
-                          <div key={e} className="elrow">
-                            <span className="eh">{ELEMENT_HANJA[e]}</span>
-                            <span className="bar"><span style={{ width: `${(n / all.reduce((x, y) => x + y, 0)) * 100}%`, background: EL_COLOR[e] }} /></span>
-                            <span className="en">{n}</span>
-                          </div>
-                        ))}
+                <div className="pbody">
+                  <NatalTable columns={p.natal.columns} reading={reading} compact />
+                  <div className="pels">
+                    <div className="pdm">일간 <b>{p.dmText}</b><br /><span className="muted">{p.natal.dayMaster.yinYang} · {p.daeunSub}</span></div>
+                    {elementCounts(p.a).map((n, e, all) => (
+                      <div key={e} className="elrow">
+                        <span className="eh">{ELEMENT_HANJA[e]}</span>
+                        <span className="bar"><span style={{ width: `${(n / all.reduce((x, y) => x + y, 0)) * 100}%`, background: EL_COLOR[e] }} /></span>
+                        <span className="en">{n}</span>
                       </div>
-                    </div>
+                    ))}
+                    <div className="pnote">운성 (괄호) = 그 기둥 천간 기준<br />지장간 진하게 = 정기<br />12신살 = 본인 년지/일지/시지 기준</div>
                   </div>
-                  <div className="card pstrip"><div className="sh"><h2>대운</h2><span>{p.daeunSub}</span></div>{p.daeun}</div>
-                  <div className="card pstrip"><div className="sh"><h2>세운</h2><span>{p.seunSub}</span></div>{p.seun}</div>
-                  <div className="card pstrip"><div className="sh"><h2>월운</h2><span>{p.wolunSub}</span></div>{p.wolun}</div>
-                </>
-              )}
-            </section>
-          ))}
+                </div>
+              </section>
+            );
+          })}
+          {(["대운", "세운", "월운"] as const).map((title, r) => [0, 1].map((i) => {
+            const p = people[i];
+            if (!p) return null;
+            const sub = r === 0 ? p.daeunSub : r === 1 ? p.seunSub : p.wolunSub;
+            const strip = r === 0 ? p.daeun : r === 1 ? p.seun : p.wolun;
+            return (
+              <div key={`${title}${i}`} className="card pstrip" aria-label={`${p.h.name} ${title}`} style={{ gridColumn: i + 1, gridRow: r + 2 }}>
+                <div className="sh"><h2>{title}</h2><span>{sub}</span></div>{strip}
+              </div>
+            );
+          }))}
         </div>
       ) : (
         <div className="family">

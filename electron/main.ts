@@ -43,10 +43,12 @@ function createWindow(): BrowserWindow {
 }
 
 /** 현재 창을 PNG로 저장. 렌더러가 넘긴 파일명 제안을 기본값으로 사용 */
-ipcMain.handle("capture:save", async (event, suggestedName: unknown) => {
+ipcMain.handle("capture:save", async (event, suggestedName: unknown, png: unknown) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) return { saved: false, error: "창을 찾을 수 없습니다" };
-  const image = await win.webContents.capturePage();
+  // 세로로 긴 화면(궁합 등)은 렌더러가 전체를 PNG로 만들어 넘김. 그 외에는 보이는 창을 캡처
+  const given = png instanceof Uint8Array && png.length > 8 && png[0] === 0x89 && png[1] === 0x50 ? Buffer.from(png) : null;
+  const data = given ?? (await win.webContents.capturePage()).toPNG();
   const name = safeName(suggestedName, "사주").slice(0, 80);
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: "이미지로 저장",
@@ -54,7 +56,7 @@ ipcMain.handle("capture:save", async (event, suggestedName: unknown) => {
     filters: [{ name: "PNG 이미지", extensions: ["png"] }],
   });
   if (canceled || !filePath) return { saved: false };
-  await writeFile(filePath, image.toPNG());
+  await writeFile(filePath, data);
   return { saved: true, path: filePath };
 });
 

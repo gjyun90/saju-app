@@ -12,11 +12,9 @@ interface Props {
   selectedKey: number | null;
   onSelect(key: number): void;
   reading: boolean;
-  /** 상세: 지장간 · 12운성(일간 기준) · 12신살 년/일/시 (귀인·살은 원국에서만) */
-  detail: boolean;
 }
 
-export function LuckStrip({ title, sub, items, selectedKey, onSelect, reading, detail }: Props) {
+export function LuckStrip({ title, sub, items, selectedKey, onSelect, reading }: Props) {
   const { ref, edges, page, scrollToKey, handlers, guard } = useHScroll();
   const first = useRef(true);
   const signature = items?.map((i) => i.key).join(",") ?? "";
@@ -28,13 +26,9 @@ export function LuckStrip({ title, sub, items, selectedKey, onSelect, reading, d
     first.current = false;
   }, [selectedKey, signature, scrollToKey]);
 
-  // 상세/기본 전환으로 항목 크기가 바뀌면 선택 항목을 다시 가운데로
-  useEffect(() => {
-    if (selectedKey !== null) scrollToKey(selectedKey, false);
-  }, [detail]);
 
   return (
-    <section className={`card strip${detail ? " detail" : ""}`} aria-label={title}>
+    <section className="card strip detail" aria-label={title}>
       <div className="strip-head">
         <div className="strip-title"><h2>{title}</h2><span>{sub}</span></div>
         <div className="arrows">
@@ -58,12 +52,11 @@ export function LuckStrip({ title, sub, items, selectedKey, onSelect, reading, d
               <CharTile cell={it.pillar.branch} pos="bottom" reading={reading} />
               <span className="tg">{it.pillar.branchLabel}</span>
               <span className={`sub${it.current ? " cur" : ""}`}>{it.current && !/올해|이번/.test(it.sub) ? `현재 · ${it.sub}` : it.sub}</span>
-              {detail && (
-                <span className="det">
-                  <span className="det-hs"><HiddenStems list={it.detail.hidden} /><b>{it.detail.stage}</b></span>
-                  {it.detail.sinsal12.map((x, i) => <span key={i} className="s12"><span className="k">{"년일시"[i]}</span>{x}</span>)}
-                </span>
-              )}
+              {/* 지장간 · 12운성(일간 기준) · 12신살 년/일/시 (귀인·살은 원국에서만) */}
+              <span className="det">
+                <span className="det-hs"><HiddenStems list={it.detail.hidden} /><b>{it.detail.stage}</b></span>
+                {it.detail.sinsal12.map((x, i) => <span key={i} className="s12"><span className="k">{"년일시"[i]}</span>{x}</span>)}
+              </span>
             </button>
           ))
         )}

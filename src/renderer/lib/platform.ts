@@ -11,12 +11,12 @@ export const isDesktop = (): boolean => !!window.sajuDesktop;
 
 export type SaveResult = { status: "saved"; path?: string } | { status: "canceled" } | { status: "unsupported" } | { status: "error"; message: string };
 
-/** Electron: 창 전체를 캡처해 저장 대화상자로 저장 */
-export async function saveScreenshotDesktop(suggestedName: string): Promise<SaveResult> {
+/** Electron: 창 전체를 캡처(또는 넘겨준 PNG)해 저장 대화상자로 저장 */
+export async function saveScreenshotDesktop(suggestedName: string, png?: Blob): Promise<SaveResult> {
   const api = window.sajuDesktop;
   if (!api) return { status: "unsupported" };
   try {
-    const r = await api.saveScreenshot(suggestedName);
+    const r = await api.saveScreenshot(suggestedName, png ? new Uint8Array(await png.arrayBuffer()) : undefined);
     if (r.saved) return { status: "saved", path: r.path };
     if (r.error) return { status: "error", message: r.error };
     return { status: "canceled" };
